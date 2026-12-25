@@ -1,8 +1,10 @@
-# 柏の葉タイムプラス（Kashiwanoha-timeplus-viewer）
+# 柏の葉タイムマシン（Kashiwanoha-timeplus-viewer）
 
 柏の葉スマートシティの1961年から2019年までの移り変わりを、空中写真で見比べるWebアプリ。画面下の年表を動かすと写真が切り替わり、最新の2019年は建物を3Dで見られる。視察の説明用で、スマホとタブレットが対象。
 
 <img src="docs/img/app-3d.png" width="260" alt="2019年の3D表示"> <img src="docs/img/app-1961.png" width="260" alt="1961年の空中写真">
+
+公開先: https://kashiwanoha-timeplus-viewer.spiral-up.workers.dev
 
 仕様書: [docs/spec.html](docs/spec.html)
 

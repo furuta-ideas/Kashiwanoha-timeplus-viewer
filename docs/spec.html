@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>柏の葉タイムプラス 仕様書</title>
+<title>柏の葉タイムマシン 仕様書</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
 <style>
 /* 1カラムの読み物。配色と書体は docs/spec.html に合わせる */
@@ -48,11 +48,11 @@ figure{margin:0}.eras img{width:100%;display:block;border-radius:6px}figcaption{
 </head>
 <body><main>
 
-<h1>柏の葉タイムプラス 仕様書</h1>
-<p class="meta">v0.2 ／ 2026-12-25 ／ 最初の版を開発済み（公開前）</p>
+<h1>柏の葉タイムマシン 仕様書</h1>
+<p class="meta">v0.2 ／ 2026-12-25 ／ 最初の版を公開</p>
 <p>画面下の年表を動かすと、柏の葉スマートシティの1961年から2019年までの姿を空中写真で見られるWebアプリです。最新の2019年は建物を3Dで表示します。視察の説明用で、スマホとタブレットのブラウザを対象にします。</p>
 
-<nav aria-label="目次"><a href="#sum">1 決定事項と要点</a><a href="#screen">2 画面と操作</a><a href="#time">3 年代と写真</a><a href="#three">4 3Dの作り方</a><a href="#events">5 年表の出来事</a><a href="#notion">6 Notionの分析</a><a href="#data">7 おすすめデータ</a><a href="#func">8 機能一覧</a><a href="#tech">9 技術構成</a><a href="#plan">10 公開までに確認すること</a></nav>
+<nav aria-label="目次"><a href="#sum">1 決定事項と要点</a><a href="#screen">2 画面と操作</a><a href="#time">3 年代と写真</a><a href="#three">4 3Dの作り方</a><a href="#events">5 年表の出来事</a><a href="#notion">6 Notionの分析</a><a href="#data">7 おすすめデータ</a><a href="#func">8 機能一覧</a><a href="#tech">9 技術構成</a><a href="#plan">10 残っている確認</a></nav>
 
 <h2 id="sum">1. 決定事項と要点</h2>
 <div class="scroll"><table>
@@ -70,7 +70,7 @@ figure{margin:0}.eras img{width:100%;display:block;border-radius:6px}figcaption{
 <h2 id="screen">2. 画面と操作</h2>
 <div class="mock" role="img" aria-label="画面案。上に3Dの街、下に1960年から現在までの年表スライダー">
 <div class="view"><img src="img/hero.jpg" alt=""></div>
-<div class="chip t1">柏の葉タイムプラス</div><div class="chip t2">N<br>＋<br>−</div>
+<div class="chip t1">柏の葉タイムマシン</div><div class="chip t2">N<br>＋<br>−</div>
 <div class="chip t3"><strong>2014年 ゲートスクエア開業</strong><br>駅前の中核街区がオープン</div>
 <div class="tl"><span class="yr">2019年</span>　写真：2019年度撮影
 <div class="track"><i style="left:3%"></i><i style="left:23%"></i><i style="left:31%"></i><i style="left:37%"></i><i style="left:42%"></i><i style="left:73%"></i><i style="left:79%"></i><b style="left:89%"></b>
@@ -215,12 +215,12 @@ figure{margin:0}.eras img{width:100%;display:block;border-radius:6px}figcaption{
 <tr><th>項目</th><th>採用</th><th>理由</th></tr>
 <tr><td>地図と3D</td><td>MapLibre GL JS</td><td>2Dが中心になったため、v0.1のCesiumJS案より軽いこちらに変更</td></tr>
 <tr><td>画面</td><td>TypeScript + Vite</td><td>画面が1つだけなので、React は使わない</td></tr>
-<tr><td>公開</td><td>Cloudflare（設定済み、未公開）</td><td>ほかのアプリと同じ。サーバー処理は不要</td></tr>
+<tr><td>公開</td><td>Cloudflare（公開済み）</td><td>ほかのアプリと同じ。サーバー処理は不要</td></tr>
 <tr><td>年表と場所</td><td><code>src/data.ts</code></td><td>内容の修正が1ファイルで済む</td></tr>
 </table></div>
 <p>建物データの範囲は東経139.93〜139.97、北緯35.88〜35.915です。</p>
 
-<h2 id="plan">10. 公開までに確認すること</h2>
+<h2 id="plan">10. 残っている確認</h2>
 <ul>
 <li>実際のスマホとタブレットでの動きの速さ（開発時の確認は、パソコン上の模擬画面のみ）</li>
 <li>年表の内容。特に一番街の竣工年（2008年か2009年か）</li>
