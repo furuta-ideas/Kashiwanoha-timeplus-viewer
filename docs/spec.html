@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>柏の葉タイムプラス 仕様書</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* 1カラムの読み物。配色と書体は docs/spec.html に合わせる */
+:root{--bg:#f6fbee;--surface:#fff;--soft:#eef5e2;--fg:#2b2a28;--muted:#5f6358;--heading:#6a4d54;--accent:#2f6b1e;--border:#d9e4c8;--warn:#fff3d6;--warn-fg:#6f4a00;
+--body:"Noto Sans JP","Yu Gothic UI","Meiryo",sans-serif;--head:"Zen Maru Gothic","Noto Sans JP",sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161a13;--surface:#1e241a;--soft:#262e21;--fg:#e7ece0;--muted:#a9b0a1;--heading:#e6cdd3;--accent:#a3d884;--border:#333d2c;--warn:#3a2f14;--warn-fg:#f0cf85;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#161a13;--surface:#1e241a;--soft:#262e21;--fg:#e7ece0;--muted:#a9b0a1;--heading:#e6cdd3;--accent:#a3d884;--border:#333d2c;--warn:#3a2f14;--warn-fg:#f0cf85;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 var(--body);padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+main{max-width:980px;margin:0 auto;padding-block:2.5rem 5rem}
+h1,h2,h3{font-family:var(--head);color:var(--heading);line-height:1.4;text-wrap:balance}
+h1{font-size:clamp(1.9rem,5vw,2.7rem);margin:0 0 .5rem}
+h2{font-size:1.5rem;margin:3.2rem 0 .8rem;padding-bottom:.3rem;border-bottom:2px solid var(--border)}
+h3{font-size:1.12rem;margin:1.9rem 0 .5rem}
+p,li{max-width:46rem}p{margin:.6rem 0}ul,ol{padding-left:1.4rem;margin:.5rem 0}
+a{color:var(--accent);text-underline-offset:3px}a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.meta,.cap{color:var(--muted);font-size:.86rem}
+code{font-size:.86em;background:var(--soft);padding:.1em .35em;border-radius:4px;overflow-wrap:anywhere}
+.scroll{overflow-x:auto;margin:.9rem 0}
+table{border-collapse:collapse;width:100%;font-size:.9rem;line-height:1.65;background:var(--surface)}
+th,td{border:1px solid var(--border);padding:.5rem .7rem;text-align:left;vertical-align:top}
+th{background:var(--soft);font-weight:700;white-space:nowrap}td:first-child{min-width:7rem}
+.note{background:var(--warn);color:var(--warn-fg);border-radius:8px;padding:.8rem 1.1rem;margin:1rem 0}.note p{margin:.2rem 0}
+nav{margin:1.4rem 0;font-size:.92rem;display:flex;flex-wrap:wrap;gap:.2rem 1.1rem}
+/* 画面案 */
+.mock{position:relative;border-radius:12px;overflow:hidden;background:#18241a;color:#fff;margin:1rem 0 .4rem;font-size:.85rem;line-height:1.5}
+.view{height:clamp(280px,48vw,460px);overflow:hidden;perspective:900px;background:linear-gradient(#9fc3d8,#dbe8e4 34%)}
+.view img{display:block;width:130%;max-width:none;margin:9% 0 0 -15%;transform:rotateX(48deg);transform-origin:50% 40%}
+.chip{position:absolute;background:rgba(15,25,16,.84);border-radius:8px;padding:.45rem .75rem}
+.t1{left:12px;top:12px;font-weight:700}.t2{right:12px;top:12px;text-align:center}
+.t3{left:12px;bottom:128px;max-width:min(20rem,70%)}
+.tl{padding:.8rem 1.2rem 1rem;background:#18241a}
+.yr{font:700 1.5rem var(--head)}
+.track{position:relative;height:46px;margin:.3rem 1.2rem 0 .4rem}
+.track::before{content:"";position:absolute;left:0;right:0;top:12px;height:4px;background:#71836a;border-radius:2px}
+.track i{position:absolute;top:8px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#a3d884}
+.track b{position:absolute;top:2px;width:24px;height:24px;margin-left:-12px;border-radius:50%;background:#fff;border:5px solid #4f9a35}
+.track span{position:absolute;top:27px;font-size:.72rem;transform:translateX(-50%)}
+.eras{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:1rem;margin:1rem 0}
+figure{margin:0}.eras img{width:100%;display:block;border-radius:6px}figcaption{font-size:.84rem;line-height:1.6;margin-top:.35rem}
+</style>
+</head>
+<body><main>
+
+<h1>柏の葉タイムプラス 仕様書</h1>
+<p class="meta">v0.2 ／ 2026-12-25 ／ 最初の版を開発済み（公開前）</p>
+<p>画面下の年表を動かすと、柏の葉スマートシティの1961年から2019年までの姿を空中写真で見られるWebアプリです。最新の2019年は建物を3Dで表示します。視察の説明用で、スマホとタブレットのブラウザを対象にします。</p>
+
+<nav aria-label="目次"><a href="#sum">1 決定事項と要点</a><a href="#screen">2 画面と操作</a><a href="#time">3 年代と写真</a><a href="#three">4 3Dの作り方</a><a href="#events">5 年表の出来事</a><a href="#notion">6 Notionの分析</a><a href="#data">7 おすすめデータ</a><a href="#func">8 機能一覧</a><a href="#tech">9 技術構成</a><a href="#plan">10 公開までに確認すること</a></nav>
+
+<h2 id="sum">1. 決定事項と要点</h2>
+<div class="scroll"><table>
+<tr><th>項目</th><th>決定（2026-12-25）</th></tr>
+<tr><td>使い道</td><td>視察の説明用。スマホとタブレットのみ</td></tr>
+<tr><td>期間</td><td>使える写真がある1961年〜2019年度まで</td></tr>
+<tr><td>表示</td><td>過去は真上から見た2D。最新の2019年だけ3D（真上からの2Dにも切り替え可）</td></tr>
+<tr><td>リポジトリ</td><td><a href="https://github.com/furuta-ideas/Kashiwanoha-timeplus-viewer">Kashiwanoha-timeplus-viewer</a></td></tr>
+</table></div>
+<ul>
+<li>写真は国土地理院の8時期を、配信元から直接読み込みます。</li>
+<li>3Dの建物は国土交通省 PLATEAU の実測データ（約1.6万棟）です。2016年の調査がもとなので、その後の建物は立体になりません。</li>
+</ul>
+
+<h2 id="screen">2. 画面と操作</h2>
+<div class="mock" role="img" aria-label="画面案。上に3Dの街、下に1960年から現在までの年表スライダー">
+<div class="view"><img src="img/hero.jpg" alt=""></div>
+<div class="chip t1">柏の葉タイムプラス</div><div class="chip t2">N<br>＋<br>−</div>
+<div class="chip t3"><strong>2014年 ゲートスクエア開業</strong><br>駅前の中核街区がオープン</div>
+<div class="tl"><span class="yr">2019年</span>　写真：2019年度撮影
+<div class="track"><i style="left:3%"></i><i style="left:23%"></i><i style="left:31%"></i><i style="left:37%"></i><i style="left:42%"></i><i style="left:73%"></i><i style="left:79%"></i><b style="left:89%"></b>
+<span style="left:3%">1961</span><span style="left:23%">1974</span><span style="left:42%">1987</span><span style="left:73%">2008</span><span style="left:89%">2019</span></div></div>
+</div>
+<p class="cap">画面のイメージ（建物の立体表示は省略）。写真：国土地理院 年度別空中写真（2019年度）を加工して作成</p>
+
+<div class="scroll"><table>
+<tr><th>やりたいこと</th><th>操作</th></tr>
+<tr><td>年代を変える</td><td>下の年表をなぞる。左右の矢印で前後の写真へ移動</td></tr>
+<tr><td>拡大・縮小、移動</td><td>2本指でつまむ、1本指でなぞる</td></tr>
+<tr><td>回転・傾き（2019年の3Dのみ）</td><td>2本指でひねる・上下に動かす</td></tr>
+<tr><td>出来事から選ぶ</td><td>「できごと一覧」から選ぶ</td></tr>
+<tr><td>場所に寄る</td><td>名札をタップ。「駅前」で最初の位置に戻る</td></tr>
+</table></div>
+
+<h3>年表の動き</h3>
+<ul>
+<li>目盛りは実際の年の間隔どおりに並べます。写真がある年は丸印で示します。</li>
+<li>年を動かしても、見ている場所と縮尺は変えません。3Dから過去へ移るときだけ、真上からの視点に戻します。</li>
+<li>写真が無い年は、<strong>その年より前で一番近い写真</strong>を出し、「写真は1987〜90年のもの（この年はなし）」のように撮影時期を必ず表示します。2枚を混ぜた架空の中間写真は作りません。</li>
+<li>写真の切り替えは約0.6秒でなめらかに重ねます。</li>
+<li>再生ボタンで、1961年から2019年までを約40秒で自動再生します。</li>
+</ul>
+<p>最初の画面は、いただいた地理院地図のURLと同じ地点（北緯35.893448・東経139.952216）の周辺を、斜め上から見下ろす構図にします。</p>
+
+<h2 id="time">3. 年代と写真</h2>
+<p>すべて同じ場所・同じ縮尺です。中央がURLの地点（柏の葉キャンパス駅のすぐそば）です。</p>
+<div class="eras">
+<figure><img src="img/1961.jpg" alt="1961〜69年の空中写真"><figcaption><strong>1961〜69年</strong> 白黒<br>農地と、開場したゴルフ場</figcaption></figure>
+<figure><img src="img/1974.jpg" alt="1974〜78年の空中写真"><figcaption><strong>1974〜78年</strong> 色むらあり<br>西側は米軍の柏通信所</figcaption></figure>
+<figure><img src="img/1979.jpg" alt="1979〜83年の空中写真"><figcaption><strong>1979〜83年</strong> 一部欠け<br>通信所が返還された頃</figcaption></figure>
+<figure><img src="img/1984.jpg" alt="1984〜86年の空中写真"><figcaption><strong>1984〜86年</strong><br>跡地の区画整理が始まる</figcaption></figure>
+<figure><img src="img/1987.jpg" alt="1987〜90年の空中写真"><figcaption><strong>1987〜90年</strong> 一部欠け<br>道路と農場の区画が現れる</figcaption></figure>
+<figure><img src="img/2008.jpg" alt="2008年度の空中写真"><figcaption><strong>2008年度</strong><br>駅、ららぽーと、一番街</figcaption></figure>
+<figure><img src="img/2012.jpg" alt="2012年度の空中写真"><figcaption><strong>2012年度</strong> 一部欠け<br>ゲートスクエアを建設中</figcaption></figure>
+<figure><img src="img/2019.jpg" alt="2019年度の空中写真"><figcaption><strong>2019年度</strong><br>駅前の街並みがほぼ完成</figcaption></figure>
+</div>
+<p class="cap">出典：<a href="https://maps.gsi.go.jp/development/ichiran.html">国土地理院 地理院タイル</a>（年代別の写真・国土画像情報・年度別空中写真）を加工して作成</p>
+
+<div class="scroll"><table>
+<tr><th>時期</th><th>データ名</th><th>最大の細かさ</th><th>対象範囲での欠け</th></tr>
+<tr><td>1961〜69年</td><td><code>ort_old10</code></td><td>約1m</td><td>なし</td></tr>
+<tr><td>1974〜78年</td><td><code>gazo1</code></td><td>約1m</td><td>ほぼなし（0.5%）</td></tr>
+<tr><td>1979〜83年</td><td><code>gazo2</code></td><td>約1m</td><td>約11%</td></tr>
+<tr><td>1984〜86年</td><td><code>gazo3</code></td><td>約1m</td><td>なし</td></tr>
+<tr><td>1987〜90年</td><td><code>gazo4</code></td><td>約1m</td><td>約19%</td></tr>
+<tr><td>2008年度</td><td><code>nendophoto2008</code></td><td>約0.5m</td><td>なし</td></tr>
+<tr><td>2012年度</td><td><code>nendophoto2012</code></td><td>約0.5m</td><td>約11%</td></tr>
+<tr><td>2019年度</td><td><code>nendophoto2019</code></td><td>約0.5m</td><td>なし</td></tr>
+</table></div>
+<p>2007〜2025年度のうち、この場所にデータがあったのは2008・2012・2019年度だけでした。写真の欠けは別の年代で埋めず、縞模様で「写真なし」と分かるようにします。古い写真は1m程度の粗さなので、大きく拡大するとぼやけます。</p>
+<div class="note"><p><strong>「衛星画像」について</strong></p><p>上の写真は、ほとんどが衛星ではなく飛行機から撮った空中写真です。誰でも無料で使える衛星画像は1点が10〜30mと粗く、建物1棟を見分けられません。そこで空中写真を主役にし、衛星画像は写真の無い時期を補う役にします。</p></div>
+
+<h2 id="three">4. 3Dの作り方</h2>
+<ul>
+<li>PLATEAU 柏市モデルから、建物ごとの輪郭と高さを取り出し、スマホ向けの軽いデータ（転送時 約0.7MB）に変換します。</li>
+<li>2019年度の写真を平らな地面として敷き、その上に建物を立てます。この一帯は高低差が約11mと小さいため、地形の起伏は省きます。</li>
+<li>屋根の細かな形と壁の模様は再現しません。</li>
+</ul>
+
+<h2 id="events">5. 年表の出来事</h2>
+<p>年表の目印と解説カードに使う初期データです。公開前に、解説文を関係者に確認していただく前提です。</p>
+<div class="scroll"><table>
+<tr><th>年</th><th>出来事</th><th>出典</th></tr>
+<tr><td>1938年</td><td>陸軍の柏飛行場が完成（写真より前の「前史」として紹介）</td><td><a href="https://www.city.kashiwa.lg.jp/bunka/about_kashiwa/culture/senseki/hikojo.html">柏市</a></td></tr>
+<tr><td>1945年</td><td>終戦。跡地は開拓地になり、約140人が入植</td><td><a href="https://www.city.kashiwa.lg.jp/bunka/about_kashiwa/culture/rekishi/rekishihakken/dai2kai.html">柏市</a></td></tr>
+<tr><td>1955年</td><td>米軍の柏通信所が開設</td><td>同上</td></tr>
+<tr><td>1961年</td><td>柏ゴルフ倶楽部が開場</td><td><a href="https://www.mitsuifudosan.co.jp/business/development/kashiwanoha/history.html">三井不動産</a></td></tr>
+<tr><td>1979年8月</td><td>柏通信所の188ヘクタールが全面返還</td><td>柏市（1945年と同じ）</td></tr>
+<tr><td>1984〜90年</td><td>通信所跡地の土地区画整理</td><td>同上</td></tr>
+<tr><td>1992年7月</td><td>国立がんセンター東病院が開院</td><td><a href="https://www.kashiwa-nibangai.com/archive/history-timeline">柏二番街 年表</a></td></tr>
+<tr><td>2000年</td><td>東京大学 柏キャンパスが始動</td><td>同上</td></tr>
+<tr><td>2001年</td><td>柏ゴルフ倶楽部が閉鎖</td><td>三井不動産</td></tr>
+<tr><td>2005年8月</td><td>つくばエクスプレス開業、柏の葉キャンパス駅が誕生</td><td>三井不動産、柏二番街 年表</td></tr>
+<tr><td>2006年11月</td><td>ららぽーと柏の葉とUDCKがオープン</td><td>柏二番街 年表</td></tr>
+<tr><td>2008年3月</td><td>柏の葉国際キャンパスタウン構想</td><td>三井不動産ほか</td></tr>
+<tr><td>2009年</td><td>パークシティ柏の葉キャンパス一番街が竣工（<a href="https://toyokeizai.net/articles/-/955389">東洋経済</a>は2008年と記載。要確認）</td><td>三井不動産</td></tr>
+<tr><td>2012年</td><td>同 二番街が竣工</td><td>三井不動産</td></tr>
+<tr><td>2014年7月</td><td>ゲートスクエアがグランドオープン</td><td><a href="https://digitalpr.jp/r/7880">報道発表</a></td></tr>
+<tr><td>2016年</td><td>アクアテラスがオープン</td><td>三井不動産</td></tr>
+<tr><td>2017年3月</td><td>柏の葉T-SITEがオープン</td><td>柏二番街 年表</td></tr>
+<tr><td>2018年</td><td>ザ・ゲートタワー（ウエスト）が竣工</td><td>三井不動産</td></tr>
+</table></div>
+
+<h2 id="notion">6. Notionとご提供URLの分析</h2>
+<h3>Notion「柏の葉キャンパス 歴史画像」</h3>
+<p>画像はすべて地理院地図の画面を写したものです。画像自体は検索窓やボタンが写り込んでいるため使わず、<strong>どの年代・どの場所を見せるかの見本</strong>として使います。実際の表示には、元データを直接使います。</p>
+<p>配信元の写真と見比べたところ、<strong>4か所で年代の見出しが入れ替わっているようです。</strong>アプリでは正しい年代で表示します。</p>
+<div class="scroll"><table>
+<tr><th>Notionの見出し</th><th>実際の写真</th><th>見分けた根拠</th></tr>
+<tr><td>2012年</td><td>2008年度</td><td>ゲートスクエア予定地がまだ更地。一番街が仕上げ工事中</td></tr>
+<tr><td>2008年（2枚）</td><td>2012年度</td><td>2014年開業のゲートスクエアが工事中。二番街が建っている</td></tr>
+<tr><td>1984年</td><td>1979〜83年</td><td>常磐自動車道が工事中</td></tr>
+<tr><td>1980年代</td><td>1984〜86年</td><td>常磐自動車道と柏インターが完成している</td></tr>
+</table></div>
+<p>見出しの無い先頭2枚は2019年度、「1990年」は1987〜90年、「1970年代」は1974〜78年、「1960年年代」は1961〜69年の写真です。</p>
+
+<h3>地理院地図のURL</h3>
+<p>Notionのリンクのスマホ版で、中心・縮尺・写真の種類は同じです。使えるので、<strong>最初の表示位置と「最新写真」の基準</strong>に採用します。</p>
+<div class="scroll"><table>
+<tr><th>URLの部分</th><th>意味</th><th>アプリでの使い方</th></tr>
+<tr><td><code>17/35.893448/139.952216</code></td><td>縮尺17、緯度、経度</td><td>最初のカメラ位置</td></tr>
+<tr><td><code>base=std</code></td><td>背景は標準地図</td><td>使わない</td></tr>
+<tr><td><code>ls=std|seamlessphoto</code></td><td>標準地図に全国最新写真を重ねる</td><td>「最新」の写真</td></tr>
+</table></div>
+<p>この「全国最新写真」を各年度の写真と数値で比べると、2019年度とほぼ一致しました（相関0.98以上。2008年度と2012年度は0.35未満）。つまり、このURLで見える街は2019年度の姿です。</p>
+
+<h2 id="data">7. おすすめデータ</h2>
+<div class="scroll"><table>
+<tr><th>優先</th><th>データ</th><th>補えること</th><th>確認状況・注意</th></tr>
+<tr><td>必須</td><td><a href="https://www.geospatial.jp/ckan/dataset/plateau-12217-kashiwa-shi-2020">PLATEAU 柏市 3D都市モデル</a></td><td>現在の建物の立体</td><td>配信を確認。出典を書けば利用可（公共データ利用規約1.0）</td></tr>
+<tr><td>必須</td><td>国土地理院 標高タイル（5m・1m）</td><td>地形</td><td>配信を確認</td></tr>
+<tr><td>強く推奨</td><td>ドローン撮影、または柏市・三井不動産・UDCKが持つ空撮写真</td><td><strong>2020年以降の今の街</strong></td><td>提供交渉が必要。ドローンは飛行許可の確認も必要</td></tr>
+<tr><td>推奨</td><td>Landsat 衛星画像（1点30m）</td><td><strong>1990〜2008年の空白</strong>。ゴルフ場が街に変わる時期</td><td>各年2枚以上、雲の少ない画像を確認。無料</td></tr>
+<tr><td>推奨</td><td>Sentinel-2 衛星画像（1点10m）</td><td>2020年以降の毎年の変化</td><td>2025〜26年だけで雲の少ない画像を51枚確認。無料</td></tr>
+<tr><td>推奨</td><td><a href="https://ktgis.net/kjmapw/tilemapservice.html">今昔マップ</a>（昔の地形図）</td><td>1927〜39年と1944〜54年。飛行場の時代</td><td>配信を確認。画面への名称表示が必要。公開時は作者側へ連絡</td></tr>
+<tr><td>推奨</td><td>国土地理院 <a href="https://mapps.gsi.go.jp/">空中写真閲覧サービス</a>の1枚写真</td><td>1940年代、1990年代。重なり合う写真があれば<strong>昔の街を写真から立体復元</strong>できる可能性</td><td>柏の葉の写真の有無は未確認</td></tr>
+<tr><td>保留</td><td>Google フォトリアル3Dタイル</td><td>写真のような現在の街</td><td>過去は見られず、データの保存も禁止。月1,000回まで無料、以降1,000回6ドル（<a href="https://developers.google.com/maps/billing-and-pricing/pricing">料金表</a>）。柏の葉の品質は未確認</td></tr>
+</table></div>
+<p>衛星画像は粗いので、街全体を見る縮尺でだけ表示し、拡大すると空中写真に切り替えます。Google Earthの画面を保存して使う方法は、利用条件の問題があるため採用しません。</p>
+<h3 id="diorama">街のジオラマの写真</h3>
+<p>役に立つ可能性があります。最新の街を写したジオラマなら、2019年度の後にできた建物の配置と形を補えます。多方向から撮れば、写真から3Dモデルを作れる可能性もあります。縮尺や形は実物と違うことがあるため、使う場合は「ジオラマをもとにした再現」と表示します。</p>
+<ul>
+<li><strong>先に確認：</strong>持ち主の撮影許可と公開許可、ジオラマが何年時点の街か。</li>
+<li><strong>まず試し撮り：</strong>真上から1枚、東西南北の斜め上から4枚。これで使えるかを判断します。</li>
+<li><strong>3D化する場合：</strong>低め・中くらい・高めの3つの高さで周りを1周ずつ、合計60〜100枚。隣の写真と7割ほど重ね、倍率は1倍で固定、フラッシュは使いません。ケースのガラスは外せると確実です。</li>
+</ul>
+<h3>出典の表示</h3>
+<p>画面の隅に、その時に表示しているデータの出典を常に出します。地理院タイルは、アプリからその都度読み込む使い方なら、<a href="https://maps.gsi.go.jp/development/ichiran.html">出典の明示だけで申請は不要</a>です。写真を自分のサーバーに複製して配る場合は手続きが要ることがあるため、最初は直接読み込みます。</p>
+
+<h2 id="func">8. 機能一覧</h2>
+<div class="scroll"><table>
+<tr><th>状態</th><th>機能</th></tr>
+<tr><td>実装済み</td><td>8時期の写真と年表／前後の写真への移動／自動再生／出来事の表示と一覧／場所の名札／2019年の3D建物／写真がない場所の縞模様／通信エラーの案内／出典の表示</td></tr>
+<tr><td>今後の候補</td><td>ジオラマの活用／2つの年代の比較／衛星画像による1990〜2008年の補完／昔の地形図</td></tr>
+<tr><td>作らないもの</td><td>会員登録、書き込み機能、過去の街の3D、パソコン専用の画面</td></tr>
+</table></div>
+
+<h2 id="tech">9. 技術構成</h2>
+<div class="scroll"><table>
+<tr><th>項目</th><th>採用</th><th>理由</th></tr>
+<tr><td>地図と3D</td><td>MapLibre GL JS</td><td>2Dが中心になったため、v0.1のCesiumJS案より軽いこちらに変更</td></tr>
+<tr><td>画面</td><td>TypeScript + Vite</td><td>画面が1つだけなので、React は使わない</td></tr>
+<tr><td>公開</td><td>Cloudflare（設定済み、未公開）</td><td>ほかのアプリと同じ。サーバー処理は不要</td></tr>
+<tr><td>年表と場所</td><td><code>src/data.ts</code></td><td>内容の修正が1ファイルで済む</td></tr>
+</table></div>
+<p>建物データの範囲は東経139.93〜139.97、北緯35.88〜35.915です。</p>
+
+<h2 id="plan">10. 公開までに確認すること</h2>
+<ul>
+<li>実際のスマホとタブレットでの動きの速さ（開発時の確認は、パソコン上の模擬画面のみ）</li>
+<li>年表の内容。特に一番街の竣工年（2008年か2009年か）</li>
+<li>名札の位置</li>
+</ul>
+
+</main></body></html>

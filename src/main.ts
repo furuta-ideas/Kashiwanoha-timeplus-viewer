@@ -1,0 +1,332 @@
+import maplibregl, { type FilterSpecification, type MapGeoJSONFeature } from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import "./style.css";
+import { ERAS, EVENTS, FIRST, LAST, PLACES, type Era } from "./data";
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const CENTER: [number, number] = [139.952216, 35.893448];
+const HOME_2D = { center: CENTER, zoom: 14.6, pitch: 0, bearing: 0 };
+const HOME_3D = { center: [139.9521, 35.8944] as [number, number], zoom: 15.3, pitch: 58, bearing: -28 };
+const FADE = calm ? 0 : 600;
+
+const ICON = {
+  play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>',
+  prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5 8 12l7.5 7 1.8-1.9L11.9 12l5.4-5.1z"/></svg>',
+  next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5 16 12l-7.5 7-1.8-1.9L12.1 12 6.7 6.9z"/></svg>',
+};
+
+const eraOf = (year: number): Era => [...ERAS].reverse().find((e) => e.from <= year) ?? ERAS[0];
+const isLatest = (era: Era) => era === ERAS[ERAS.length - 1];
+
+// ---- 写真の欠け（黒い部分）を透明にして、下の縞模様を見せる ----
+maplibregl.addProtocol("gaps", async (params, abort) => {
+  const res = await fetch(params.url.replace("gaps://", "https://"), { signal: abort.signal });
+  // 404 は「その場所の写真がない」だけなので、地図側で無視できるよう status を付ける
+  if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status });
+  const bmp = await createImageBitmap(await res.blob());
+  const cv = document.createElement("canvas");
+  cv.width = bmp.width;
+  cv.height = bmp.height;
+  const cx = cv.getContext("2d", { willReadFrequently: true })!;
+  cx.drawImage(bmp, 0, 0);
+  const img = cx.getImageData(0, 0, cv.width, cv.height), d = img.data;
+  const RUN = 24; // 横に24点以上続く黒だけを欠けとみなす（森の影を消さないため）
+  let changed = false;
+  let min = RUN;
+  for (let pass = 0; pass < 2; pass++) for (let y = 0; y < cv.height; y++) {
+    let start = -1;
+    for (let x = 0; x <= cv.width; x++) {
+      const i = (y * cv.width + x) * 4;
+      const black = x < cv.width && d[i] < 5 && d[i + 1] < 5 && d[i + 2] < 5;
+      if (black && start < 0) start = x;
+      if (!black && start >= 0) {
+        if (x - start >= min) {
+          for (let k = start; k < x; k++) d[(y * cv.width + k) * 4 + 3] = 0;
+          changed = true;
+        }
+        start = -1;
+      }
+    }
+    // 欠けのある画像だけ、2回目で縁に残った短い黒も消す
+    if (y === cv.height - 1) { if (!changed) break; min = 3; }
+  }
+  if (!changed) return { data: bmp };
+  cx.putImageData(img, 0, 0);
+  return { data: await createImageBitmap(cv) };
+});
+
+const tileUrl = (e: Era) => `${e.gaps ? "gaps" : "https"}://cyberjapandata.gsi.go.jp/xyz/${e.id}/{z}/{x}/{y}.${e.ext}`;
+
+const map = new maplibregl.Map({
+  container: "map",
+  style: { version: 8, sources: {}, layers: [{ id: "bg", type: "background", paint: { "background-color": "#cfd8c2" } }] },
+  ...HOME_3D,
+  minZoom: 13,
+  maxZoom: 17.8,
+  maxPitch: 68,
+  maxBounds: [[139.922, 35.873], [139.982, 35.921]],
+  attributionControl: false,
+  fadeDuration: 0,
+});
+
+let year = LAST;
+let shown: Era | null = null;
+let ready = false;
+let want3d = true;
+let settle = 0;
+let goal: { pitch: number; bearing: number } | null = null; // 視点を切り替えている途中の行き先
+
+// ---- 地図の絵（縞模様と名札） ----
+function hatch(): ImageData {
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 16;
+  const cx = cv.getContext("2d")!;
+  cx.fillStyle = "#cfd8c2";
+  cx.fillRect(0, 0, 16, 16);
+  cx.strokeStyle = "#b9c5a9";
+  cx.lineWidth = 3;
+  for (const o of [-16, 0, 16]) { cx.beginPath(); cx.moveTo(o - 2, 18); cx.lineTo(o + 18, -2); cx.stroke(); }
+  return cx.getImageData(0, 0, 16, 16);
+}
+
+function nameplate(text: string): ImageData {
+  const r = 2, cv = document.createElement("canvas"), font = `700 ${14 * r}px "Noto Sans JP", sans-serif`;
+  let cx = cv.getContext("2d")!;
+  cx.font = font;
+  const w = Math.ceil(cx.measureText(text).width) + 20 * r, h = 26 * r, tail = 8 * r;
+  cv.width = w;
+  cv.height = h + tail;
+  cx = cv.getContext("2d")!;
+  cx.fillStyle = "#ffffff";
+  cx.beginPath();
+  cx.roundRect(0, 0, w, h, 6 * r);
+  cx.moveTo(w / 2 - 6 * r, h - 1);
+  cx.lineTo(w / 2, h + tail);
+  cx.lineTo(w / 2 + 6 * r, h - 1);
+  cx.fill();
+  cx.fillStyle = "#24421a";
+  cx.font = font;
+  cx.textBaseline = "middle";
+  cx.textAlign = "center";
+  cx.fillText(text, w / 2, h / 2 + r);
+  return cx.getImageData(0, 0, cv.width, cv.height);
+}
+
+map.on("load", async () => {
+  map.addImage("hatch", hatch());
+  map.setPaintProperty("bg", "background-pattern", "hatch");
+
+  for (const e of ERAS) {
+    map.addSource(e.id, { type: "raster", tiles: [tileUrl(e)], tileSize: 256, bounds: [139.905, 35.862, 139.999, 35.935], minzoom: e.min, maxzoom: e.max });
+    map.addLayer({
+      id: e.id, type: "raster", source: e.id, layout: { visibility: "none" },
+      paint: { "raster-opacity": 0, "raster-opacity-transition": { duration: FADE, delay: 0 }, "raster-fade-duration": 150 },
+    });
+  }
+
+  map.addSource("buildings", { type: "geojson", data: "/data/buildings.json", tolerance: 0.1 });
+  map.addLayer({
+    id: "buildings", type: "fill-extrusion", source: "buildings", layout: { visibility: "none" },
+    paint: {
+      "fill-extrusion-color": ["interpolate", ["linear"], ["get", "h"], 0, "#d9dccf", 12, "#e9e6da", 40, "#f3efe4", 120, "#ffffff"],
+      "fill-extrusion-height": 0,
+      "fill-extrusion-height-transition": { duration: calm ? 0 : 900, delay: 0 },
+      "fill-extrusion-opacity": 0.94,
+    },
+  });
+  map.setLight({ anchor: "map", position: [1.4, 210, 40], intensity: 0.38, color: "#fffaf0" });
+
+  await document.fonts.load('700 14px "Noto Sans JP"', PLACES.map((p) => p.name).join("")).catch(() => undefined);
+  PLACES.forEach((p, i) => map.addImage(`p${i}`, nameplate(p.name), { pixelRatio: 2 }));
+  map.addSource("places", {
+    type: "geojson",
+    data: {
+      type: "FeatureCollection",
+      features: PLACES.map((p, i) => ({
+        type: "Feature", geometry: { type: "Point", coordinates: p.at },
+        properties: { icon: `p${i}`, from: p.from, to: p.to ?? 9999, rank: p.rank },
+      })),
+    },
+  });
+  map.addLayer({
+    id: "places", type: "symbol", source: "places",
+    layout: { "icon-image": ["get", "icon"], "icon-anchor": "bottom", "icon-padding": 4, "symbol-sort-key": ["get", "rank"] },
+  });
+
+  ready = true;
+  render();
+});
+
+map.on("click", "places", (ev) => {
+  const f = ev.features?.[0] as MapGeoJSONFeature | undefined;
+  if (f?.geometry.type === "Point") map.easeTo({ center: f.geometry.coordinates as [number, number], zoom: Math.max(map.getZoom(), 16) });
+});
+
+// ---- 写真が読めないときの案内 ----
+const failed = new Set<string>();
+map.on("error", (ev) => {
+  const id = (ev as unknown as { sourceId?: string }).sourceId;
+  if (!id) { console.error(ev.error); return; }
+  failed.add(id);
+  if (id === shown?.id) toast("写真の一部を読み込めませんでした。通信状況を確認してください。");
+  if (id === "buildings") toast("3Dの建物を読み込めませんでした。");
+});
+let toastTimer = 0;
+function toast(msg: string) {
+  $("toast").textContent = msg;
+  $("toast").hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => ($("toast").hidden = true), 5000);
+}
+
+// ---- 写真の切り替え ----
+function showEra(era: Era) {
+  if (!ready || era === shown) return;
+  const prev = shown;
+  shown = era;
+  map.setLayoutProperty(era.id, "visibility", "visible");
+  map.moveLayer(era.id, "buildings");
+  // 直前の写真は残したまま、新しい写真を上に重ねていく
+  requestAnimationFrame(() => map.setPaintProperty(era.id, "raster-opacity", 1));
+  clearTimeout(settle);
+  settle = window.setTimeout(function tidy() {
+    if (shown !== era) return;
+    // 新しい写真が読み終わるまで、前の写真を消さない（最長4秒）
+    if (!map.isSourceLoaded(era.id) && performance.now() < limit) { settle = window.setTimeout(tidy, 200); return; }
+    const i = ERAS.indexOf(era);
+    for (const e of ERAS) {
+      if (e === era) continue;
+      map.setPaintProperty(e.id, "raster-opacity", 0);
+      // 前後の写真は透明のまま先読みしておく
+      map.setLayoutProperty(e.id, "visibility", Math.abs(ERAS.indexOf(e) - i) === 1 ? "visible" : "none");
+    }
+  }, FADE + 100);
+  const limit = performance.now() + 4000;
+  if (failed.has(era.id)) failed.delete(era.id);
+  if (isLatest(era) || (prev && isLatest(prev))) apply3d();
+}
+
+/** 3Dは最新の写真のときだけ */
+function apply3d() {
+  const on = !!shown && isLatest(shown) && want3d;
+  map.setLayoutProperty("buildings", "visibility", on ? "visible" : "none");
+  map.setPaintProperty("buildings", "fill-extrusion-height", on ? ["get", "h"] : 0);
+  if (on) {
+    map.dragRotate.enable();
+    map.touchZoomRotate.enableRotation();
+    map.touchPitch.enable();
+  } else {
+    map.dragRotate.disable();
+    map.touchZoomRotate.disableRotation();
+    map.touchPitch.disable();
+  }
+  if (on === (goal ? goal.pitch > 0 : map.getPitch() > 1)) return;
+  goal = on ? { pitch: HOME_3D.pitch, bearing: HOME_3D.bearing } : { pitch: 0, bearing: 0 };
+  tilt();
+}
+
+function tilt() {
+  const g = goal;
+  if (!g) return;
+  map.easeTo({ ...g, duration: calm ? 0 : 800 });
+  map.once("moveend", () => { if (goal === g && Math.abs(map.getPitch() - g.pitch) < 1) goal = null; });
+}
+
+// ---- 画面の文字と年表 ----
+function render() {
+  const era = eraOf(year);
+  $("year").innerHTML = `${year}<small>年</small>`;
+  const ev = [...EVENTS].reverse().find((e) => e.year <= year)!;
+  const now = ev.year === year;
+  $("event").textContent = now ? ev.text : `${ev.date}：${ev.text}`;
+  $("event").classList.toggle("past", !now);
+  $("photo").textContent = year > era.to ? `写真は${era.label}のもの（この年はなし）` : `写真は${era.label}に撮影`;
+  $("credit").textContent = `出典：国土地理院${isLatest(era) ? "、国土交通省 PLATEAU" : `（${era.credit}）`}を加工して作成`;
+  const range = $<HTMLInputElement>("range");
+  range.value = String(year);
+  range.setAttribute("aria-valuetext", `${year}年`);
+  $<HTMLButtonElement>("prev").disabled = year <= FIRST;
+  $<HTMLButtonElement>("next").disabled = year >= LAST;
+  $("view3d").hidden = !isLatest(era);
+  $("view3d").setAttribute("aria-pressed", String(want3d));
+  $("view3d").textContent = want3d ? "真上から" : "3Dで見る";
+  document.querySelectorAll<HTMLElement>("#dots i").forEach((d) => d.classList.toggle("on", d.dataset.id === era.id));
+  if (!ready) return;
+  map.setFilter("places", ["all", ["<=", ["get", "from"], year], [">=", ["get", "to"], year]] as FilterSpecification);
+  showEra(era);
+}
+
+function go(y: number) {
+  year = Math.min(LAST, Math.max(FIRST, y));
+  render();
+}
+
+const at = (y: number) => (y - FIRST) / (LAST - FIRST);
+$("dots").innerHTML = ERAS.map((e) => `<i data-id="${e.id}" style="--p:${at(e.from)}"></i>`).join("")
+  + [1961, 1974, 1987, 2008, 2019].map((y) => `<span style="--p:${at(y)}">${y}</span>`).join("");
+
+const range = $<HTMLInputElement>("range");
+range.min = String(FIRST);
+range.max = String(LAST);
+range.addEventListener("input", () => { stop(); go(Number(range.value)); });
+$("prev").innerHTML = ICON.prev;
+$("next").innerHTML = ICON.next;
+$("prev").addEventListener("click", () => { stop(); go([...ERAS].reverse().find((e) => e.from < year)?.from ?? FIRST); });
+$("next").addEventListener("click", () => { stop(); go(ERAS.find((e) => e.from > year)?.from ?? LAST); });
+
+// ---- 自動再生：写真と出来事のある年を順に訪ねる ----
+const STOPS = [...new Set([...ERAS.map((e) => e.from), ...EVENTS.map((e) => e.year)])].filter((y) => y >= FIRST && y <= LAST).sort((a, b) => a - b);
+let timer = 0;
+function stop() {
+  clearTimeout(timer);
+  timer = 0;
+  $("play").innerHTML = ICON.play;
+  $("play").setAttribute("aria-label", "自動再生");
+}
+function step() {
+  const nx = STOPS.find((y) => y > year);
+  if (nx === undefined) return stop();
+  go(nx);
+  timer = window.setTimeout(step, 2200);
+}
+$("play").addEventListener("click", () => {
+  if (timer) return stop();
+  if (year >= LAST) go(FIRST);
+  $("play").innerHTML = ICON.pause;
+  $("play").setAttribute("aria-label", "止める");
+  timer = window.setTimeout(step, 2200);
+});
+stop();
+
+// ---- ボタン ----
+$("view3d").addEventListener("click", () => { want3d = !want3d; render(); if (ready) apply3d(); });
+$("home").addEventListener("click", () => map.easeTo({ ...(isLatest(eraOf(year)) && want3d ? HOME_3D : HOME_2D), duration: calm ? 0 : 800 }));
+
+const list = $<HTMLDialogElement>("list");
+$("events").innerHTML = EVENTS.map((e, i) => `<li><button type="button" data-i="${i}"><b>${e.date}</b><span>${e.text}</span></button><a href="${e.source}" target="_blank" rel="noopener" aria-label="${e.date}の出典 ${e.by}">出典</a></li>`).join("");
+$("events").addEventListener("click", (ev) => {
+  const b = (ev.target as HTMLElement).closest<HTMLButtonElement>("button[data-i]");
+  if (!b) return;
+  stop();
+  go(EVENTS[Number(b.dataset.i)].year);
+  list.close();
+});
+$("open-list").addEventListener("click", () => { stop(); list.showModal(); });
+$("close-list").addEventListener("click", () => list.close());
+list.addEventListener("click", (ev) => { if (ev.target === list) list.close(); });
+
+// 下のパネルに隠れない範囲を地図の中心にする
+let panelHeight = 0;
+new ResizeObserver(() => {
+  const h = $("panel").offsetHeight;
+  if (h === panelHeight) return;
+  panelHeight = h;
+  map.setPadding({ top: 40, bottom: h, left: 0, right: 0 });
+  tilt(); // setPadding は視点の動きを止めるので、途中なら続きを動かす
+}).observe($("panel"));
+
+render();
+if (import.meta.env.DEV) Object.assign(window, { map, go });

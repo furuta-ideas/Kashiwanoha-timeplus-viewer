@@ -1,1 +1,24 @@
-# Kashiwanoha-timeplus-viewer
+# 柏の葉タイムプラス（Kashiwanoha-timeplus-viewer）
+
+柏の葉スマートシティの1961年から2019年までの移り変わりを、空中写真で見比べるWebアプリ。画面下の年表を動かすと写真が切り替わり、最新の2019年は建物を3Dで見られる。視察の説明用で、スマホとタブレットが対象。
+
+<img src="docs/img/app-3d.png" width="260" alt="2019年の3D表示"> <img src="docs/img/app-1961.png" width="260" alt="1961年の空中写真">
+
+仕様書: [docs/spec.html](docs/spec.html)
+
+## 開発
+
+```sh
+npm install
+npm run dev      # 同じWi-Fiのスマホからも、表示された Network のURLで開ける
+npm run build    # 型チェックとビルド
+npm run deploy   # Cloudflare に公開（初回は npx wrangler login が必要）
+npm run data     # PLATEAU から建物データを作り直す（通常は不要）
+```
+
+年表の出来事、写真の時期、場所の名札は `src/data.ts` にまとまっている。
+
+## 出典
+
+- [国土地理院 地理院タイル](https://maps.gsi.go.jp/development/ichiran.html)（空中写真、国土画像情報、年度別空中写真）を加工して作成。写真はアプリから直接読み込む。
+- [国土交通省 PLATEAU 柏市 3D都市モデル（2020年度）](https://www.geospatial.jp/ckan/dataset/plateau-12217-kashiwa-shi-2020)を加工して `public/data/buildings.json` を作成。
