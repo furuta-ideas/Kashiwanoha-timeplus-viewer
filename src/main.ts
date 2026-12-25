@@ -11,8 +11,11 @@ const HOME_2D = { center: CENTER, zoom: 14.6, pitch: 0, bearing: 0 };
 const HOME_3D = { center: [139.9521, 35.8944] as [number, number], zoom: 15.3, pitch: 58, bearing: -28 };
 const HOME_FUTURE = { center: [139.9513, 35.8985] as [number, number], zoom: 15.6, pitch: 58, bearing: -28 };
 const FADE = calm ? 0 : 600;
+const HOME_COMPARE = { center: [139.9519, 35.8965] as [number, number], zoom: 14.8, pitch: 0, bearing: 0 };
 const isFuture = () => year > LAST;
-const home = () => (isFuture() ? (want3d ? HOME_FUTURE : { ...HOME_FUTURE, pitch: 0, bearing: 0 }) : isLatest(eraOf(year)) && want3d ? HOME_3D : HOME_2D);
+/** 比較中は、左右の位置をそろえるため真上からの表示だけにする */
+const use3d = () => want3d && left === null;
+const home = () => (left !== null ? HOME_COMPARE : isFuture() ? (want3d ? HOME_FUTURE : { ...HOME_FUTURE, pitch: 0, bearing: 0 }) : isLatest(eraOf(year)) && want3d ? HOME_3D : HOME_2D);
 
 /** 模型の画像の四隅（scripts/future-shapes.mjs の IMAGE_BOX から計算） */
 const FUTURE_CORNERS: [[number, number], [number, number], [number, number], [number, number]] = [[139.9489973,35.9026605],[139.9567221,35.9026605],[139.9567221,35.8948386],[139.9489973,35.8948386]];
@@ -78,7 +81,10 @@ const map = new maplibregl.Map({
   fadeDuration: 0,
 });
 
-let year = LAST;
+let year = LAST; // 比較中は右側の年
+let left: number | null = null; // 比較中の左側の年。比較していなければ null
+let side: "left" | "right" = "right"; // 年表で動かす側
+const cur = () => (side === "left" && left !== null ? left : year);
 let shown: Era | null = null;
 let ready = false;
 let want3d = true;
@@ -120,6 +126,27 @@ function nameplate(text: string): ImageData {
   cx.fillText(text, w / 2, h / 2 + r);
   return cx.getImageData(0, 0, cv.width, cv.height);
 }
+
+async function addPlaces(map: maplibregl.Map) {
+  await document.fonts.load('700 14px "Noto Sans JP"', PLACES.map((p) => p.name).join("")).catch(() => undefined);
+  PLACES.forEach((p, i) => map.addImage(`p${i}`, nameplate(p.name), { pixelRatio: 2 }));
+  map.addSource("places", {
+    type: "geojson",
+    data: {
+      type: "FeatureCollection",
+      features: PLACES.map((p, i) => ({
+        type: "Feature", geometry: { type: "Point", coordinates: p.at },
+        properties: { icon: `p${i}`, from: p.from, to: p.to ?? 9999, rank: p.rank },
+      })),
+    },
+  });
+  map.addLayer({
+    id: "places", type: "symbol", source: "places",
+    layout: { "icon-image": ["get", "icon"], "icon-anchor": "bottom", "icon-padding": 4, "symbol-sort-key": ["get", "rank"] },
+  });
+}
+
+const placeFilter = (y: number) => ["all", ["<=", ["get", "from"], y], [">=", ["get", "to"], y]] as FilterSpecification;
 
 map.on("load", async () => {
   map.addImage("hatch", hatch());
@@ -163,22 +190,7 @@ map.on("load", async () => {
   });
   map.setLight({ anchor: "map", position: [1.4, 210, 40], intensity: 0.38, color: "#fffaf0" });
 
-  await document.fonts.load('700 14px "Noto Sans JP"', PLACES.map((p) => p.name).join("")).catch(() => undefined);
-  PLACES.forEach((p, i) => map.addImage(`p${i}`, nameplate(p.name), { pixelRatio: 2 }));
-  map.addSource("places", {
-    type: "geojson",
-    data: {
-      type: "FeatureCollection",
-      features: PLACES.map((p, i) => ({
-        type: "Feature", geometry: { type: "Point", coordinates: p.at },
-        properties: { icon: `p${i}`, from: p.from, to: p.to ?? 9999, rank: p.rank },
-      })),
-    },
-  });
-  map.addLayer({
-    id: "places", type: "symbol", source: "places",
-    layout: { "icon-image": ["get", "icon"], "icon-anchor": "bottom", "icon-padding": 4, "symbol-sort-key": ["get", "rank"] },
-  });
+  await addPlaces(map);
 
   ready = true;
   render();
@@ -235,7 +247,7 @@ function showEra(era: Era) {
 
 /** 3Dは最新の写真と将来イメージのときだけ */
 function apply3d() {
-  const on = !!shown && isLatest(shown) && want3d, future = isFuture();
+  const on = !!shown && isLatest(shown) && use3d(), future = isFuture();
   for (const [kind, show] of [["top", future && !on], ["ground", future && on]] as const) {
     const id = `future-${kind}`;
     if (show) map.setLayoutProperty(id, "visibility", "visible");
@@ -273,41 +285,123 @@ map.on("dragstart", () => { goal = null; });
 
 // ---- 画面の文字と年表 ----
 function render() {
-  const era = eraOf(year);
-  const future = isFuture();
-  $("year").innerHTML = `${future ? "203X" : year}<small>年</small>`;
-  const ev = [...EVENTS].reverse().find((e) => e.year <= year)!;
-  const now = future || ev.year === year;
+  const y = cur(), era = eraOf(y), future = y > LAST;
+  $("year").innerHTML = `${label(y)}<small>年</small>`;
+  const ev = [...EVENTS].reverse().find((e) => e.year <= y)!;
+  const now = future || ev.year === y;
   $("event").textContent = future ? FUTURE_TEXT.event : now ? ev.text : `${ev.date}：${ev.text}`;
   $("event").classList.toggle("past", !now);
-  $("photo").textContent = future ? FUTURE_TEXT.photo : year > era.to ? `写真は${era.label}のもの（この年はなし）` : `写真は${era.label}に撮影`;
-  $("home").textContent = future ? "全体" : "駅前";
-  $("credit").textContent = future ? "出典：国土地理院、国土交通省 PLATEAU、まちづくりビジョン2018年度版の模型を加工" : `出典：国土地理院${isLatest(era) ? "、国土交通省 PLATEAU" : `（${era.credit}）`}を加工して作成`;
+  $("photo").textContent = future ? FUTURE_TEXT.photo : y > era.to ? `写真は${era.label}のもの（この年はなし）` : `写真は${era.label}に撮影`;
+  $("home").textContent = left !== null || future ? "全体" : "駅前";
+  const anyFuture = future || (left !== null && (left > LAST || year > LAST)); // 比較中は両側の出典を示す
+  $("credit").textContent = anyFuture ? "出典：国土地理院、国土交通省 PLATEAU、まちづくりビジョン2018年度版の模型を加工" : `出典：国土地理院${isLatest(era) ? "、国土交通省 PLATEAU" : left !== null ? "" : `（${era.credit}）`}を加工して作成`;
   const range = $<HTMLInputElement>("range");
-  range.value = String(year);
-  range.setAttribute("aria-valuetext", future ? "203X年 将来イメージ" : `${year}年`);
-  $<HTMLButtonElement>("prev").disabled = year <= FIRST;
-  $<HTMLButtonElement>("next").disabled = year >= FUTURE;
-  $("view3d").hidden = !isLatest(era);
+  range.value = String(y);
+  range.setAttribute("aria-valuetext", future ? "203X年 将来イメージ" : `${y}年`);
+  $<HTMLButtonElement>("prev").disabled = y <= FIRST;
+  $<HTMLButtonElement>("next").disabled = y >= FUTURE;
+  $("view3d").hidden = left !== null || !isLatest(era);
   $("view3d").setAttribute("aria-pressed", String(want3d));
   $("view3d").textContent = want3d ? "真上から" : "3Dで見る";
   $("model").hidden = !future;
   document.querySelectorAll<HTMLElement>("#dots i").forEach((d) => d.classList.toggle("on", d.dataset.id === (future ? "future" : era.id)));
+  if (left !== null) {
+    for (const [id, v] of [["left", left], ["right", year]] as const) {
+      $(`side-${id}`).innerHTML = `${label(v)}年${v > LAST ? "<small>将来イメージ</small>" : ""}`;
+      $(`side-${id}`).setAttribute("aria-pressed", String(side === id));
+    }
+    showLeft();
+  }
   if (!ready) return;
-  map.setFilter("places", ["all", ["<=", ["get", "from"], year], [">=", ["get", "to"], year]] as FilterSpecification);
-  showEra(era);
-  if (future !== wasFuture) {
-    wasFuture = future;
+  map.setFilter("places", placeFilter(year));
+  showEra(eraOf(year));
+  if (isFuture() !== wasFuture) {
+    wasFuture = isFuture();
     apply3d();
-    if (future) { goal = want3d ? HOME_FUTURE : { ...HOME_FUTURE, pitch: 0, bearing: 0 }; tilt(); } // 変わる場所（駅の北側）へ寄る
+    if (wasFuture && left === null) { goal = want3d ? HOME_FUTURE : { ...HOME_FUTURE, pitch: 0, bearing: 0 }; tilt(); } // 変わる場所（駅の北側）へ寄る
   }
 }
 
+const label = (y: number) => (y > LAST ? "203X" : String(y));
 let wasFuture = false;
 /** 2020年以降は写真がないので、2019年か203X年のどちらかに寄せる */
 function go(y: number) {
-  year = y > LAST ? ((y - LAST) * 2 >= FUTURE - LAST ? FUTURE : LAST) : Math.max(FIRST, y);
+  const v = y > LAST ? ((y - LAST) * 2 >= FUTURE - LAST ? FUTURE : LAST) : Math.max(FIRST, y);
+  if (side === "left" && left !== null) left = v;
+  else year = v;
   render();
+}
+
+// ---- くらべる：左の年代をもう1枚の地図で重ね、境目の線で見比べる ----
+let leftMap: maplibregl.Map | null = null;
+let leftReady = false;
+function follow() {
+  leftMap?.jumpTo({ center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch(), padding: map.getPadding() });
+}
+function showLeft() {
+  if (!leftMap || !leftReady || left === null) return;
+  const m = leftMap, era = eraOf(left), future = left > LAST;
+  if (!m.getSource(era.id)) {
+    m.addSource(era.id, { type: "raster", tiles: [tileUrl(era)], tileSize: 256, bounds: [139.905, 35.862, 139.999, 35.935], minzoom: era.min, maxzoom: era.max });
+    m.addLayer({ id: era.id, type: "raster", source: era.id, paint: { "raster-fade-duration": 150 } }, "places");
+  }
+  if (future && !m.getSource("future-top")) {
+    m.addSource("future-top", { type: "image", url: "/future/top.webp", coordinates: FUTURE_CORNERS });
+    m.addLayer({ id: "future-top", type: "raster", source: "future-top" }, "places");
+  }
+  for (const e of ERAS) if (m.getLayer(e.id)) m.setLayoutProperty(e.id, "visibility", e === era ? "visible" : "none");
+  if (m.getLayer("future-top")) m.setLayoutProperty("future-top", "visibility", future ? "visible" : "none");
+  m.setFilter("places", placeFilter(left));
+}
+function setSplit(v: number) {
+  const p = Math.min(95, Math.max(5, v));
+  document.body.style.setProperty("--split", `${p}%`);
+  $("divider").setAttribute("aria-valuenow", String(Math.round(p)));
+}
+function startCompare() {
+  stop();
+  left = FIRST;
+  if (year === FIRST) year = FUTURE;
+  side = "right";
+  setSplit(50);
+  document.body.classList.add("comparing");
+  for (const id of ["left-map", "divider", "sides"]) $(id).hidden = false;
+  $("compare").textContent = "比較を終える";
+  const m = (leftMap = new maplibregl.Map({
+    container: "left-map", interactive: false, attributionControl: false, fadeDuration: 0, minZoom: 13, maxZoom: 17.8,
+    style: { version: 8, sources: {}, layers: [{ id: "bg", type: "background", paint: { "background-color": "#cfd8c2" } }] },
+  }));
+  follow();
+  map.on("move", follow);
+  m.on("error", (ev) => { if ((ev as unknown as { sourceId?: string }).sourceId) toast("写真の一部を読み込めませんでした。通信状況を確認してください。"); });
+  m.on("load", async () => {
+    m.addImage("hatch", hatch());
+    m.setPaintProperty("bg", "background-pattern", "hatch");
+    await addPlaces(m);
+    if (leftMap !== m) return; // 読み込み中に比較を終えた
+    leftReady = true;
+    showLeft();
+  });
+  render();
+  if (!ready) return;
+  apply3d();
+  goal = HOME_COMPARE;
+  tilt();
+}
+function endCompare() {
+  stop();
+  map.off("move", follow);
+  leftMap?.remove();
+  leftMap = null;
+  leftReady = false;
+  left = null;
+  side = "right";
+  document.body.classList.remove("comparing");
+  for (const id of ["left-map", "divider", "sides"]) $(id).hidden = true;
+  $("compare").textContent = "くらべる";
+  goal = null;
+  render();
+  if (ready) apply3d();
 }
 
 const at = (y: number) => (y - FIRST) / (FUTURE - FIRST);
@@ -321,8 +415,8 @@ range.max = String(FUTURE);
 range.addEventListener("input", () => { stop(); go(Number(range.value)); });
 $("prev").innerHTML = ICON.prev;
 $("next").innerHTML = ICON.next;
-$("prev").addEventListener("click", () => { stop(); go([...ERAS].reverse().find((e) => e.from < year)?.from ?? FIRST); });
-$("next").addEventListener("click", () => { stop(); go(ERAS.find((e) => e.from > year)?.from ?? FUTURE); });
+$("prev").addEventListener("click", () => { stop(); go([...ERAS].reverse().find((e) => e.from < cur())?.from ?? FIRST); });
+$("next").addEventListener("click", () => { stop(); go(ERAS.find((e) => e.from > cur())?.from ?? FUTURE); });
 
 // ---- 自動再生：写真と出来事のある年を順に訪ねる ----
 const STOPS = [...new Set([...ERAS.map((e) => e.from), ...EVENTS.map((e) => e.year)])].filter((y) => y >= FIRST && y <= LAST).sort((a, b) => a - b).concat(FUTURE);
@@ -334,14 +428,14 @@ function stop() {
   $("play").setAttribute("aria-label", "自動再生");
 }
 function step() {
-  const nx = STOPS.find((y) => y > year);
+  const nx = STOPS.find((y) => y > cur());
   if (nx === undefined) return stop();
   go(nx);
   timer = window.setTimeout(step, 2200);
 }
 $("play").addEventListener("click", () => {
   if (timer) return stop();
-  if (year >= FUTURE || year === LAST) go(FIRST);
+  if (cur() >= LAST) go(FIRST);
   $("play").innerHTML = ICON.pause;
   $("play").setAttribute("aria-label", "止める");
   timer = window.setTimeout(step, 2200);
@@ -351,6 +445,16 @@ stop();
 // ---- ボタン ----
 $("view3d").addEventListener("click", () => { want3d = !want3d; render(); if (ready) apply3d(); });
 $("home").addEventListener("click", () => map.easeTo({ ...home(), duration: calm ? 0 : 800 }));
+
+$("compare").addEventListener("click", () => (left === null ? startCompare() : endCompare()));
+for (const id of ["left", "right"] as const) $(`side-${id}`).addEventListener("click", () => { stop(); side = id; render(); });
+const divider = $("divider");
+divider.addEventListener("pointerdown", (ev) => { ev.preventDefault(); divider.setPointerCapture(ev.pointerId); divider.focus({ preventScroll: true }); });
+divider.addEventListener("pointermove", (ev) => { if (divider.hasPointerCapture(ev.pointerId)) setSplit((ev.clientX / innerWidth) * 100); });
+divider.addEventListener("keydown", (ev) => {
+  const d = ev.key === "ArrowLeft" ? -5 : ev.key === "ArrowRight" ? 5 : 0;
+  if (d) { ev.preventDefault(); setSplit(Number(divider.getAttribute("aria-valuenow")) + d); }
+});
 
 const list = $<HTMLDialogElement>("list");
 $("events").innerHTML = EVENTS.map((e, i) => `<li><button type="button" data-i="${i}"><b>${e.date}</b><span>${e.text}</span></button><a href="${e.source}" target="_blank" rel="noopener" aria-label="${e.date}の出典 ${e.by}">出典</a></li>`).join("");
@@ -380,6 +484,7 @@ new ResizeObserver(() => {
   const h = $("panel").offsetHeight;
   if (h === panelHeight) return;
   panelHeight = h;
+  document.body.style.setProperty("--panel", `${h}px`);
   map.setPadding({ top: 40, bottom: h, left: 0, right: 0 });
   tilt(); // setPadding は視点の動きを止めるので、途中なら続きを動かす
 }).observe($("panel"));

@@ -14,6 +14,18 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 :focus-visible { outline: 3px solid var(--leaf); outline-offset: 2px; }
 
 #map { position: fixed; inset: 0; }
+/* くらべる */
+#left-map { position: fixed; inset: 0; pointer-events: none; clip-path: inset(0 calc(100% - var(--split, 50%)) 0 0); }
+#divider { position: fixed; top: 0; bottom: var(--panel, 180px); left: var(--split, 50%); width: 52px; margin-left: -26px; touch-action: none; cursor: ew-resize; outline: none; }
+#divider::before { content: ""; position: absolute; top: 0; bottom: 0; left: 24px; width: 4px; background: #fff; box-shadow: 0 0 4px rgb(20 35 12 / .5); }
+#divider span { position: absolute; top: 58%; left: 0; width: 52px; height: 52px; margin-top: -26px; border-radius: 50%; background: var(--leaf); border: 3px solid #fff; display: grid; place-items: center; box-shadow: 0 1px 6px rgb(20 35 12 / .5); }
+#divider svg { width: 28px; height: 28px; fill: #fff; }
+#divider:focus-visible span { outline: 3px solid var(--leaf); outline-offset: 2px; }
+#sides { position: fixed; left: var(--l); right: var(--r); bottom: calc(var(--panel, 180px) + 12px); display: flex; justify-content: space-between; pointer-events: none; }
+#sides button { pointer-events: auto; min-height: 48px; padding: 0 16px; border-radius: 10px; background: var(--paper); font: 700 20px/1 var(--head); color: var(--leaf); border: 3px solid var(--paper); box-shadow: 0 1px 5px rgb(20 35 12 / .28); }
+#sides small { display: block; font: 700 12px/1.3 var(--body); margin-top: 2px; }
+#sides button[aria-pressed="true"] { background: var(--leaf); color: #fff; }
+
 header { position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: calc(env(safe-area-inset-top, 0px) + 10px) var(--r) 0 var(--l); pointer-events: none; }
 header > * { pointer-events: auto; }
 h1 { font: 700 17px/1 var(--head); color: var(--leaf); }

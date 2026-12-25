@@ -51,6 +51,15 @@
 </script>
 <div id="map" role="application" aria-label="柏の葉の地図"></div>
 
+<div id="left-map" hidden aria-hidden="true"></div>
+<div id="divider" role="slider" tabindex="0" aria-label="左右の境目" aria-valuemin="5" aria-valuemax="95" aria-valuenow="50" hidden>
+  <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6 3 12l6 6zM15 6l6 6-6 6z"/></svg></span>
+</div>
+<div id="sides" role="group" aria-label="年代を変える側" hidden>
+  <button id="side-left" type="button"></button>
+  <button id="side-right" type="button"></button>
+</div>
+
 <header>
   <h1>柏の葉タイムマシン</h1>
   <button id="open-list" type="button">できごと一覧</button>
@@ -58,6 +67,7 @@
 
 <div id="tools">
   <button id="view3d" type="button" aria-pressed="true">3D</button>
+  <button id="compare" type="button">くらべる</button>
   <button id="model" type="button" hidden>模型の写真</button>
   <button id="home" type="button" aria-label="最初の位置に戻る">駅前</button>
 </div>
@@ -90,6 +100,7 @@
   <ol id="events"></ol>
   <h3>このアプリについて</h3>
   <ul class="notes">
+    <li>「くらべる」では、2つの年代を重ねて表示します。真ん中の線を左右に動かすと見比べられます。年を変えたい側の年代を押してから、年表を動かしてください。</li>
     <li>写真がない年は、その年より前で一番近い写真を表示します。</li>
     <li>縞模様の部分は、その時期の写真がない場所です。</li>
     <li>3Dの建物は2016年の調査をもとにした国のデータです。その後に建った建物は、写真には写っていても立体にはなりません。</li>
