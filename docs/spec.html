@@ -49,8 +49,8 @@ figure{margin:0}.eras img{width:100%;display:block;border-radius:6px}figcaption{
 <body><main>
 
 <h1>柏の葉タイムマシン 仕様書</h1>
-<p class="meta">v0.2 ／ 2026-12-25 ／ 最初の版を公開</p>
-<p>画面下の年表を動かすと、柏の葉スマートシティの1961年から2019年までの姿を空中写真で見られるWebアプリです。最新の2019年は建物を3Dで表示します。視察の説明用で、スマホとタブレットのブラウザを対象にします。</p>
+<p class="meta">v0.3 ／ 2026-12-25 ／ 公開済み</p>
+<p>画面下の年表を動かすと、柏の葉スマートシティの1961年から2019年までの姿と、203X年の将来イメージを見られるWebアプリです。2019年と203X年は建物を3Dで表示します。視察の説明用で、スマホとタブレットのブラウザを対象にします。</p>
 
 <nav aria-label="目次"><a href="#sum">1 決定事項と要点</a><a href="#screen">2 画面と操作</a><a href="#time">3 年代と写真</a><a href="#three">4 3Dの作り方</a><a href="#events">5 年表の出来事</a><a href="#notion">6 Notionの分析</a><a href="#data">7 おすすめデータ</a><a href="#func">8 機能一覧</a><a href="#tech">9 技術構成</a><a href="#plan">10 残っている確認</a></nav>
 
@@ -60,10 +60,11 @@ figure{margin:0}.eras img{width:100%;display:block;border-radius:6px}figcaption{
 <tr><td>使い道</td><td>視察の説明用。スマホとタブレットのみ</td></tr>
 <tr><td>期間</td><td>使える写真がある1961年〜2019年度と、将来イメージの203X年</td></tr>
 <tr><td>表示</td><td>過去は真上から見た2D。最新の2019年と203X年だけ3D（真上からの2Dにも切り替え可）</td></tr>
+<tr><td>公開先</td><td><a href="https://kashiwanoha-timeplus-viewer.spiral-up.workers.dev">kashiwanoha-timeplus-viewer.spiral-up.workers.dev</a></td></tr>
 <tr><td>リポジトリ</td><td><a href="https://github.com/furuta-ideas/Kashiwanoha-timeplus-viewer">Kashiwanoha-timeplus-viewer</a></td></tr>
 </table></div>
 <ul>
-<li>写真は国土地理院の8時期を、配信元から直接読み込みます。</li>
+<li>写真は国土地理院の9時期を、配信元から直接読み込みます。</li>
 <li>3Dの建物は国土交通省 PLATEAU の実測データ（約1.6万棟）です。2016年の調査がもとなので、その後の建物は立体になりません。</li>
 </ul>
 
@@ -82,7 +83,7 @@ figure{margin:0}.eras img{width:100%;display:block;border-radius:6px}figcaption{
 <tr><th>やりたいこと</th><th>操作</th></tr>
 <tr><td>年代を変える</td><td>下の年表をなぞる。左右の矢印で前後の写真へ移動</td></tr>
 <tr><td>拡大・縮小、移動</td><td>2本指でつまむ、1本指でなぞる</td></tr>
-<tr><td>回転・傾き（2019年の3Dのみ）</td><td>2本指でひねる・上下に動かす</td></tr>
+<tr><td>回転・傾き（2019年と203X年の3Dのみ）</td><td>2本指でひねる・上下に動かす</td></tr>
 <tr><td>出来事から選ぶ</td><td>「できごと一覧」から選ぶ</td></tr>
 <tr><td>2つの年代を比べる</td><td>「くらべる」を押し、真ん中の線を左右に動かす。左右それぞれの年を選べる。比較中は真上からの表示のみ</td></tr>
 <tr><td>場所に寄る</td><td>名札をタップ。「駅前」で最初の位置に戻る</td></tr>
@@ -97,7 +98,7 @@ figure{margin:0}.eras img{width:100%;display:block;border-radius:6px}figcaption{
 <li>年を動かしても、見ている場所と縮尺は変えません。3Dから過去へ移るときだけ、真上からの視点に戻します。</li>
 <li>写真が無い年は、<strong>その年より前で一番近い写真</strong>を出し、「写真は1987〜90年のもの（この年はなし）」のように撮影時期を必ず表示します。2枚を混ぜた架空の中間写真は作りません。</li>
 <li>写真の切り替えは約0.6秒でなめらかに重ねます。</li>
-<li>再生ボタンで、1961年から2019年までを約40秒で自動再生します。</li>
+<li>再生ボタンで、1961年から203X年までを約40秒で自動再生します。</li>
 </ul>
 <p>最初の画面は、いただいた地理院地図のURLと同じ地点（北緯35.893448・東経139.952216）の周辺を、斜め上から見下ろす構図にします。</p>
 
@@ -109,11 +110,12 @@ figure{margin:0}.eras img{width:100%;display:block;border-radius:6px}figcaption{
 <figure><img src="img/1979.jpg" alt="1979〜83年の空中写真"><figcaption><strong>1979〜83年</strong> 一部欠け<br>通信所が返還された頃</figcaption></figure>
 <figure><img src="img/1984.jpg" alt="1984〜86年の空中写真"><figcaption><strong>1984〜86年</strong><br>跡地の区画整理が始まる</figcaption></figure>
 <figure><img src="img/1987.jpg" alt="1987〜90年の空中写真"><figcaption><strong>1987〜90年</strong> 一部欠け<br>道路と農場の区画が現れる</figcaption></figure>
+<figure><img src="img/2006.jpg" alt="2006年頃の空中写真"><figcaption><strong>2006年頃</strong>（推定）西側が暗い<br>ららぽーとが完成、一番街は基礎工事</figcaption></figure>
 <figure><img src="img/2008.jpg" alt="2008年度の空中写真"><figcaption><strong>2008年度</strong><br>駅、ららぽーと、一番街</figcaption></figure>
 <figure><img src="img/2012.jpg" alt="2012年度の空中写真"><figcaption><strong>2012年度</strong> 一部欠け<br>ゲートスクエアを建設中</figcaption></figure>
 <figure><img src="img/2019.jpg" alt="2019年度の空中写真"><figcaption><strong>2019年度</strong><br>駅前の街並みがほぼ完成</figcaption></figure>
 </div>
-<p class="cap">出典：<a href="https://maps.gsi.go.jp/development/ichiran.html">国土地理院 地理院タイル</a>（年代別の写真・国土画像情報・年度別空中写真）を加工して作成</p>
+<p class="cap">出典：<a href="https://maps.gsi.go.jp/development/ichiran.html">国土地理院 地理院タイル</a>（年代別の写真・国土画像情報・簡易空中写真・年度別空中写真）を加工して作成</p>
 
 <div class="scroll"><table>
 <tr><th>時期</th><th>データ名</th><th>最大の細かさ</th><th>対象範囲での欠け</th></tr>
@@ -122,11 +124,13 @@ figure{margin:0}.eras img{width:100%;display:block;border-radius:6px}figcaption{
 <tr><td>1979〜83年</td><td><code>gazo2</code></td><td>約1m</td><td>約11%</td></tr>
 <tr><td>1984〜86年</td><td><code>gazo3</code></td><td>約1m</td><td>なし</td></tr>
 <tr><td>1987〜90年</td><td><code>gazo4</code></td><td>約1m</td><td>約19%</td></tr>
+<tr><td>2006年頃（推定）</td><td><code>airphoto</code></td><td>約0.5m</td><td>ほぼなし（西側が暗い）</td></tr>
 <tr><td>2008年度</td><td><code>nendophoto2008</code></td><td>約0.5m</td><td>なし</td></tr>
 <tr><td>2012年度</td><td><code>nendophoto2012</code></td><td>約0.5m</td><td>約11%</td></tr>
 <tr><td>2019年度</td><td><code>nendophoto2019</code></td><td>約0.5m</td><td>なし</td></tr>
 </table></div>
 <p>2007〜2025年度のうち、この場所にデータがあったのは2008・2012・2019年度だけでした。写真の欠けは別の年代で埋めず、縞模様で「写真なし」と分かるようにします。古い写真は1m程度の粗さなので、大きく拡大するとぼやけます。</p>
+<p>「2006年頃」は国土地理院の「簡易空中写真（2004年〜）」です。名前は「2004年以降に撮影」という意味で、撮影日の記録は見つかりませんでした。ららぽーと（2006年11月開業）の建物ができ、一番街が基礎工事中なので、2006年頃と推定しています。</p>
 <div class="note"><p><strong>「衛星画像」について</strong></p><p>上の写真は、ほとんどが衛星ではなく飛行機から撮った空中写真です。誰でも無料で使える衛星画像は1点が10〜30mと粗く、建物1棟を見分けられません。そこで空中写真を主役にし、衛星画像は写真の無い時期を補う役にします。</p></div>
 
 <h2 id="three">4. 3Dの作り方</h2>
@@ -196,16 +200,17 @@ figure{margin:0}.eras img{width:100%;display:block;border-radius:6px}figcaption{
 <tr><th>優先</th><th>データ</th><th>補えること</th><th>確認状況・注意</th></tr>
 <tr><td>必須</td><td><a href="https://www.geospatial.jp/ckan/dataset/plateau-12217-kashiwa-shi-2020">PLATEAU 柏市 3D都市モデル</a></td><td>現在の建物の立体</td><td>配信を確認。出典を書けば利用可（公共データ利用規約1.0）</td></tr>
 <tr><td>必須</td><td>国土地理院 標高タイル（5m・1m）</td><td>地形</td><td>配信を確認</td></tr>
+<tr><td>強く推奨</td><td>国土地理院の<strong>2024年4月10日撮影</strong>の空中写真（1枚写真）</td><td><strong>2024年の街</strong>。2019年度より新しい</td><td>周辺に24枚の撮影記録を確認（駅に最も近いのはID 2223749）。<a href="https://service.gsi.go.jp/map-photos/">閲覧サービス</a>の無料会員登録、または購入で入手。利用手続きは要確認</td></tr>
 <tr><td>強く推奨</td><td>ドローン撮影、または柏市・三井不動産・UDCKが持つ空撮写真</td><td><strong>2020年以降の今の街</strong></td><td>提供交渉が必要。ドローンは飛行許可の確認も必要</td></tr>
 <tr><td>推奨</td><td>Landsat 衛星画像（1点30m）</td><td><strong>1990〜2008年の空白</strong>。ゴルフ場が街に変わる時期</td><td>各年2枚以上、雲の少ない画像を確認。無料</td></tr>
 <tr><td>推奨</td><td>Sentinel-2 衛星画像（1点10m）</td><td>2020年以降の毎年の変化</td><td>2025〜26年だけで雲の少ない画像を51枚確認。無料</td></tr>
 <tr><td>推奨</td><td><a href="https://ktgis.net/kjmapw/tilemapservice.html">今昔マップ</a>（昔の地形図）</td><td>1927〜39年と1944〜54年。飛行場の時代</td><td>配信を確認。画面への名称表示が必要。公開時は作者側へ連絡</td></tr>
-<tr><td>推奨</td><td>国土地理院 <a href="https://mapps.gsi.go.jp/">空中写真閲覧サービス</a>の1枚写真</td><td>1940年代、1990年代。重なり合う写真があれば<strong>昔の街を写真から立体復元</strong>できる可能性</td><td>柏の葉の写真の有無は未確認</td></tr>
+<tr><td>推奨</td><td>国土地理院 <a href="https://service.gsi.go.jp/map-photos/">空中写真閲覧サービス</a>の1枚写真</td><td>1940年代、1990年代、2004年。重なり合う写真があれば<strong>昔の街を写真から立体復元</strong>できる可能性</td><td>周辺の撮影記録を確認（1946〜49年、1955年、1993〜2005年など）</td></tr>
 <tr><td>保留</td><td>Google フォトリアル3Dタイル</td><td>写真のような現在の街</td><td>過去は見られず、データの保存も禁止。月1,000回まで無料、以降1,000回6ドル（<a href="https://developers.google.com/maps/billing-and-pricing/pricing">料金表</a>）。柏の葉の品質は未確認</td></tr>
 </table></div>
-<p>衛星画像は粗いので、街全体を見る縮尺でだけ表示し、拡大すると空中写真に切り替えます。Google Earthの画面を保存して使う方法は、利用条件の問題があるため採用しません。</p>
+<p>衛星画像は粗いので、街全体を見る縮尺でだけ表示し、拡大すると空中写真に切り替えます。Google Earthの画像は、アプリへの埋め込みを認めない<a href="https://about.google/brand-resource-center/products-and-services/geo-guidelines/">利用ガイドライン</a>があるため使いません。</p>
 <h3 id="diorama">街のジオラマの写真</h3>
-<p>役に立つ可能性があります。最新の街を写したジオラマなら、2019年度の後にできた建物の配置と形を補えます。多方向から撮れば、写真から3Dモデルを作れる可能性もあります。縮尺や形は実物と違うことがあるため、使う場合は「ジオラマをもとにした再現」と表示します。</p>
+<p>203X年の将来イメージに使いました（4章）。以下は撮影のときの手順です。</p>
 <ul>
 <li><strong>先に確認：</strong>持ち主の撮影許可と公開許可、ジオラマが何年時点の街か。</li>
 <li><strong>まず試し撮り：</strong>真上から1枚、東西南北の斜め上から4枚。これで使えるかを判断します。</li>
@@ -217,7 +222,7 @@ figure{margin:0}.eras img{width:100%;display:block;border-radius:6px}figcaption{
 <h2 id="func">8. 機能一覧</h2>
 <div class="scroll"><table>
 <tr><th>状態</th><th>機能</th></tr>
-<tr><td>実装済み</td><td>8時期の写真と年表／前後の写真への移動／自動再生／出来事の表示と一覧／場所の名札／2019年と203X年の3D建物／2つの年代の比較／写真がない場所の縞模様／通信エラーの案内／出典の表示</td></tr>
+<tr><td>実装済み</td><td>9時期の写真と年表／前後の写真への移動／自動再生／出来事の表示と一覧／場所の名札／2019年と203X年の3D建物／2つの年代の比較／写真がない場所の縞模様／通信エラーの案内／出典の表示</td></tr>
 <tr><td>今後の候補</td><td>衛星画像による1990〜2008年の補完／昔の地形図</td></tr>
 <tr><td>作らないもの</td><td>会員登録、書き込み機能、過去の街の3D、パソコン専用の画面</td></tr>
 </table></div>
@@ -237,6 +242,7 @@ figure{margin:0}.eras img{width:100%;display:block;border-radius:6px}figcaption{
 <li>実際のスマホとタブレットでの動きの速さ（開発時の確認は、パソコン上の模擬画面のみ）</li>
 <li>年表の内容。特に一番街の竣工年（2008年か2009年か）</li>
 <li>名札の位置</li>
+<li>街の模型の写真の公開許可</li>
 </ul>
 
 </main></body></html>

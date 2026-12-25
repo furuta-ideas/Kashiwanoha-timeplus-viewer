@@ -9,6 +9,8 @@ export const ERAS: Era[] = [
   { id: "gazo2", from: 1979, to: 1983, label: "1979〜83年", ext: "jpg", min: 10, max: 17, gaps: true, credit: "国土画像情報" },
   { id: "gazo3", from: 1984, to: 1986, label: "1984〜86年", ext: "jpg", min: 10, max: 17, credit: "国土画像情報" },
   { id: "gazo4", from: 1987, to: 1990, label: "1987〜90年", ext: "jpg", min: 10, max: 17, gaps: true, credit: "国土画像情報" },
+  // 撮影日の記録はない。ららぽーと（2006年11月開業）の屋上ができ、一番街が基礎工事中なので2006年頃と推定
+  { id: "airphoto", from: 2006, to: 2006, label: "2006年頃", ext: "png", min: 14, max: 18, credit: "簡易空中写真" },
   { id: "nendophoto2008", from: 2008, to: 2008, label: "2008年度", ext: "png", min: 14, max: 18, credit: "年度別空中写真" },
   { id: "nendophoto2012", from: 2012, to: 2012, label: "2012年度", ext: "png", min: 14, max: 18, gaps: true, credit: "年度別空中写真" },
   { id: "nendophoto2019", from: 2019, to: 2019, label: "2019年度", ext: "png", min: 14, max: 18, credit: "年度別空中写真" },
