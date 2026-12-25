@@ -1,6 +1,6 @@
 // 年表・写真・場所のデータ。内容の追加や修正はこのファイルだけで済む。
 
-export type Era = { id: string; from: number; to: number; label: string; ext: "jpg" | "png"; min: number; max: number; gaps?: boolean; credit: string };
+export type Era = { id: string; from: number; to: number; label: string; ext: "jpg" | "png" | "webp"; /** 自前の画像を使うときの場所 */ url?: string; min: number; max: number; gaps?: boolean; credit: string };
 
 /** 写真の時期（古い順）。gaps は欠け（黒い部分）がある写真 */
 export const ERAS: Era[] = [
@@ -14,10 +14,12 @@ export const ERAS: Era[] = [
   { id: "nendophoto2008", from: 2008, to: 2008, label: "2008年度", ext: "png", min: 14, max: 18, credit: "年度別空中写真" },
   { id: "nendophoto2012", from: 2012, to: 2012, label: "2012年度", ext: "png", min: 14, max: 18, gaps: true, credit: "年度別空中写真" },
   { id: "nendophoto2019", from: 2019, to: 2019, label: "2019年度", ext: "png", min: 14, max: 18, credit: "年度別空中写真" },
+  // 閲覧サービスの1枚写真2枚（CKT20242-C9-33・34）を2019年度の写真に合わせて加工したもの
+  { id: "photo2024", from: 2024, to: 2024, label: "2024年4月", ext: "webp", url: "/tiles/2024/{z}/{x}/{y}.webp", min: 13, max: 17, credit: "2024年撮影の空中写真" },
 ];
 
-/** 将来イメージ。年表の上では2019年の少し先に置き、画面では「203X年」と表示する */
-export const FUTURE = 2030;
+/** 将来イメージ。年表の上では最後の写真の少し先に置き、画面では「203X年」と表示する */
+export const FUTURE = 2034;
 export const FUTURE_TEXT = { event: "将来イメージ：柏の葉イノベーションキャンパス", photo: "模型から再現（未定の計画を含む）" };
 export const MODEL_PHOTOS = [
   { src: "/future/model-1.webp", text: "国道16号側から見た全景" },
@@ -56,6 +58,7 @@ export const EVENTS: Happening[] = [
   { year: 2016, date: "2016年", text: "調整池がアクアテラスとして開放される", source: MITSUI, by: "三井不動産" },
   { year: 2017, date: "2017年3月", text: "柏の葉T-SITEがオープン", source: NIBANGAI, by: "柏二番街 年表" },
   { year: 2018, date: "2018年", text: "ザ・ゲートタワー（ウエスト）が竣工", source: MITSUI, by: "三井不動産" },
+  { year: 2022, date: "2022年7月", text: "東病院の敷地に三井ガーデンホテルが開業", source: "https://digitalpr.jp/r/57339", by: "報道発表" },
 ];
 
 export type Place = { name: string; at: [number, number]; from: number; to?: number; rank: number };
@@ -72,7 +75,7 @@ export const PLACES: Place[] = [
   { name: "ゲートスクエア", at: [139.95146, 35.89493], from: 2014, rank: 2 },
   { name: "アクアテラス", at: [139.95318, 35.89779], from: 2016, rank: 3 },
   { name: "柏の葉T-SITE", at: [139.95335, 35.89898], from: 2017, rank: 4 },
-  { name: "イノベーションキャンパス", at: [139.95103, 35.89975], from: 2020, rank: 1 },
+  { name: "イノベーションキャンパス", at: [139.95103, 35.89975], from: 2025, rank: 1 },
   { name: "東病院", at: [139.9416, 35.90127], from: 1992, rank: 4 },
   { name: "東大 柏キャンパス", at: [139.93784, 35.90231], from: 2000, rank: 4 },
   { name: "柏の葉公園", at: [139.93934, 35.89536], from: 2008, rank: 3 },

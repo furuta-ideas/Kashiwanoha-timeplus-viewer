@@ -67,7 +67,12 @@ maplibregl.addProtocol("gaps", async (params, abort) => {
   return { data: await createImageBitmap(cv) };
 });
 
-const tileUrl = (e: Era) => `${e.gaps ? "gaps" : "https"}://cyberjapandata.gsi.go.jp/xyz/${e.id}/{z}/{x}/{y}.${e.ext}`;
+const tileUrl = (e: Era) => e.url ? location.origin + e.url : `${e.gaps ? "gaps" : "https"}://cyberjapandata.gsi.go.jp/xyz/${e.id}/{z}/{x}/{y}.${e.ext}`;
+
+const rasterSource = (e: Era): maplibregl.RasterSourceSpecification => ({
+  type: "raster", tiles: [tileUrl(e)], tileSize: e.url ? 512 : 256, minzoom: e.min, maxzoom: e.max,
+  bounds: e.url ? [139.931, 35.8845, 139.9655, 35.9165] : [139.905, 35.862, 139.999, 35.935],
+});
 
 const map = new maplibregl.Map({
   container: "map",
@@ -153,7 +158,7 @@ map.on("load", async () => {
   map.setPaintProperty("bg", "background-pattern", "hatch");
 
   for (const e of ERAS) {
-    map.addSource(e.id, { type: "raster", tiles: [tileUrl(e)], tileSize: 256, bounds: [139.905, 35.862, 139.999, 35.935], minzoom: e.min, maxzoom: e.max });
+    map.addSource(e.id, rasterSource(e));
     map.addLayer({
       id: e.id, type: "raster", source: e.id, layout: { visibility: "none" },
       paint: { "raster-opacity": 0, "raster-opacity-transition": { duration: FADE, delay: 0 }, "raster-fade-duration": 150 },
@@ -253,10 +258,12 @@ function apply3d() {
     if (show) map.setLayoutProperty(id, "visibility", "visible");
     map.setPaintProperty(id, "raster-opacity", show ? 1 : 0);
   }
-  map.setLayoutProperty("future-buildings", "visibility", on && future ? "visible" : "none");
-  map.setPaintProperty("future-buildings", "fill-extrusion-height", on && future ? ["get", "h"] : 0);
-  map.setPaintProperty("future-buildings", "fill-extrusion-base", on && future ? ["get", "b"] : 0);
-  map.setFilter("buildings", future ? ["!", ["has", "x"]] : null); // x: 模型では別の建物に置き換わる
+  map.setLayoutProperty("future-buildings", "visibility", on ? "visible" : "none");
+  map.setPaintProperty("future-buildings", "fill-extrusion-height", on ? ["get", "h"] : 0);
+  map.setPaintProperty("future-buildings", "fill-extrusion-base", on ? ["get", "b"] : 0);
+  // x: 模型では別の建物に置き換わる / y: 2024年までに取り壊された
+  map.setFilter("buildings", ["!", ["has", future ? "x" : "y"]]);
+  map.setFilter("future-buildings", future ? null : ["has", "y"]); // y: 2024年にもう建っている
   map.setLayoutProperty("buildings", "visibility", on ? "visible" : "none");
   map.setPaintProperty("buildings", "fill-extrusion-height", on ? ["get", "h"] : 0);
   if (on) {
@@ -294,7 +301,7 @@ function render() {
   $("photo").textContent = future ? FUTURE_TEXT.photo : y > era.to ? `写真は${era.label}のもの（この年はなし）` : `写真は${era.label}に撮影`;
   $("home").textContent = left !== null || future ? "全体" : "駅前";
   const anyFuture = future || (left !== null && (left > LAST || year > LAST)); // 比較中は両側の出典を示す
-  $("credit").textContent = anyFuture ? "出典：国土地理院、国土交通省 PLATEAU、まちづくりビジョン2018年度版の模型を加工" : `出典：国土地理院${isLatest(era) ? "、国土交通省 PLATEAU" : left !== null ? "" : `（${era.credit}）`}を加工して作成`;
+  $("credit").textContent = anyFuture ? "出典：国土地理院、国土交通省 PLATEAU、まちづくりビジョン2018年度版の模型を加工" : `出典：国土地理院${isLatest(era) ? "撮影の空中写真（2024年撮影）、国土交通省 PLATEAU" : left !== null ? "" : `（${era.credit}）`}を加工して作成`;
   const range = $<HTMLInputElement>("range");
   range.value = String(y);
   range.setAttribute("aria-valuetext", future ? "203X年 将来イメージ" : `${y}年`);
@@ -324,7 +331,7 @@ function render() {
 
 const label = (y: number) => (y > LAST ? "203X" : String(y));
 let wasFuture = false;
-/** 2020年以降は写真がないので、2019年か203X年のどちらかに寄せる */
+/** 最後の写真より先は、その年か203X年のどちらかに寄せる */
 function go(y: number) {
   const v = y > LAST ? ((y - LAST) * 2 >= FUTURE - LAST ? FUTURE : LAST) : Math.max(FIRST, y);
   if (side === "left" && left !== null) left = v;
@@ -342,7 +349,7 @@ function showLeft() {
   if (!leftMap || !leftReady || left === null) return;
   const m = leftMap, era = eraOf(left), future = left > LAST;
   if (!m.getSource(era.id)) {
-    m.addSource(era.id, { type: "raster", tiles: [tileUrl(era)], tileSize: 256, bounds: [139.905, 35.862, 139.999, 35.935], minzoom: era.min, maxzoom: era.max });
+    m.addSource(era.id, rasterSource(era));
     m.addLayer({ id: era.id, type: "raster", source: era.id, paint: { "raster-fade-duration": 150 } }, "places");
   }
   if (future && !m.getSource("future-top")) {
@@ -407,7 +414,7 @@ function endCompare() {
 const at = (y: number) => (y - FIRST) / (FUTURE - FIRST);
 $("dots").innerHTML = ERAS.map((e) => `<i data-id="${e.id}" style="--p:${at(e.from)}"></i>`).join("")
   + `<i data-id="future" style="--p:1"></i><b style="--p:${at(LAST)}"></b>`
-  + [1961, 1974, 1987, 2008, 2019].map((y) => `<span style="--p:${at(y)}">${y}</span>`).join("") + `<span style="--p:1">203X</span>`;
+  + [1961, 1974, 1987, 2008, 2024].map((y) => `<span style="--p:${at(y)}">${y}</span>`).join("") + `<span style="--p:1">203X</span>`;
 
 const range = $<HTMLInputElement>("range");
 range.min = String(FIRST);

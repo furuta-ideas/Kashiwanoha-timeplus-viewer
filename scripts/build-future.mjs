@@ -11,8 +11,8 @@ const shrink = (poly, k) => { const c = [0, 1].map((i) => poly.reduce((s, p) => 
 const out = [];
 for (const s of SHAPES) {
   const b = base(s);
-  out.push(feature(b, { b: 0, h: s.h, c: COLOR[s.c] ?? "#f6f4ee" }));
-  if (s.top) out.push(feature(shrink(b, 0.62), { b: s.h, h: s.h + 0.6, c: s.top === 2 ? "#3a4f8f" : "#7ba35a" })); // 屋上の太陽光パネル／緑
+  out.push(feature(b, { b: 0, h: s.h, c: COLOR[s.c] ?? "#f6f4ee", ...(s.y && { y: 1 }) }));
+  if (s.top) out.push(feature(shrink(b, 0.62), { b: s.h, h: s.h + 0.6, c: s.top === 2 ? "#3a4f8f" : "#7ba35a", ...(s.y && { y: 1 }) })); // 屋上の太陽光パネル／緑
 }
 writeFileSync("public/data/future.json", JSON.stringify({ type: "FeatureCollection", features: out }));
 
@@ -21,8 +21,10 @@ const bases = SHAPES.map(base);
 let gone = 0;
 for (const f of now.features) {
   delete f.properties.x;
+  delete f.properties.y;
   const o = f.geometry.type === "Polygon" ? f.geometry.coordinates[0] : f.geometry.coordinates.flatMap((p) => p[0]);
   const c = pixel([0, 1].map((i) => o.reduce((s, p) => s + p[i], 0) / o.length));
+  if (inside(c, CLEAR) || bases.some((b, i) => SHAPES[i].y && inside(c, b))) f.properties.y = 1; // 2024年の写真で無くなっている建物
   if ((inside(c, MASK) && !inside(c, KEEP)) || inside(c, CLEAR) || bases.some((b) => inside(c, b))) { f.properties.x = 1; gone++; }
 }
 writeFileSync(file, JSON.stringify(now));
