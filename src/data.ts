@@ -28,6 +28,11 @@ export const MODEL_PHOTOS = [
   { src: "/future/model-4.webp", text: "駅の東側から見た街" },
 ];
 
+/** この年から先は3Dで見られる（建物が建った年は、写真の比較から推定） */
+export const FIRST_3D = 2007;
+/** 建物の出し分けが変わる年（scripts/building-rules.mjs と building-years.json の年） */
+export const BUILDING_YEARS = [2007, 2008, 2012, 2014, 2016, 2017, 2018, 2019, 2021, 2023, 2024];
+
 export const FIRST = ERAS[0].from;
 export const LAST = ERAS[ERAS.length - 1].from;
 

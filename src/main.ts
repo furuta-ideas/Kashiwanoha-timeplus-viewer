@@ -1,7 +1,7 @@
 import maplibregl, { type FilterSpecification, type MapGeoJSONFeature } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./style.css";
-import { ERAS, EVENTS, FIRST, FUTURE, FUTURE_TEXT, LAST, MODEL_PHOTOS, PLACES, type Era } from "./data";
+import { BUILDING_YEARS, ERAS, EVENTS, FIRST, FIRST_3D, FUTURE, FUTURE_TEXT, LAST, MODEL_PHOTOS, PLACES, type Era } from "./data";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -15,7 +15,7 @@ const HOME_COMPARE = { center: [139.9519, 35.8965] as [number, number], zoom: 14
 const isFuture = () => year > LAST;
 /** 比較中は、左右の位置をそろえるため真上からの表示だけにする */
 const use3d = () => want3d && left === null;
-const home = () => (left !== null ? HOME_COMPARE : isFuture() ? (want3d ? HOME_FUTURE : { ...HOME_FUTURE, pitch: 0, bearing: 0 }) : isLatest(eraOf(year)) && want3d ? HOME_3D : HOME_2D);
+const home = () => (left !== null ? HOME_COMPARE : isFuture() ? (want3d ? HOME_FUTURE : { ...HOME_FUTURE, pitch: 0, bearing: 0 }) : can3d(year) && want3d ? HOME_3D : HOME_2D);
 
 /** 模型の画像の四隅（scripts/future-shapes.mjs の IMAGE_BOX から計算） */
 const FUTURE_CORNERS: [[number, number], [number, number], [number, number], [number, number]] = [[139.9489973,35.9026605],[139.9567221,35.9026605],[139.9567221,35.8948386],[139.9489973,35.8948386]];
@@ -28,7 +28,7 @@ const ICON = {
 };
 
 const eraOf = (year: number): Era => [...ERAS].reverse().find((e) => e.from <= year) ?? ERAS[0];
-const isLatest = (era: Era) => era === ERAS[ERAS.length - 1];
+const can3d = (y: number) => y >= FIRST_3D;
 
 // ---- 写真の欠け（黒い部分）を透明にして、下の縞模様を見せる ----
 maplibregl.addProtocol("gaps", async (params, abort) => {
@@ -226,7 +226,6 @@ function toast(msg: string) {
 // ---- 写真の切り替え ----
 function showEra(era: Era) {
   if (!ready || era === shown) return;
-  const prev = shown;
   shown = era;
   map.setLayoutProperty(era.id, "visibility", "visible");
   map.moveLayer(era.id, "future-top");
@@ -247,23 +246,27 @@ function showEra(era: Era) {
   }, FADE + 100);
   const limit = performance.now() + 4000;
   if (failed.has(era.id)) failed.delete(era.id);
-  if (isLatest(era) || (prev && isLatest(prev))) apply3d();
 }
 
-/** 3Dは最新の写真と将来イメージのときだけ */
+let filterKey = 0;
+/** 建物のデータがある年は3D。その年にある建物だけを出す */
 function apply3d() {
-  const on = !!shown && isLatest(shown) && use3d(), future = isFuture();
+  const on = !!shown && can3d(year) && use3d(), future = isFuture();
   for (const [kind, show] of [["top", future && !on], ["ground", future && on]] as const) {
     const id = `future-${kind}`;
     if (show) map.setLayoutProperty(id, "visibility", "visible");
     map.setPaintProperty(id, "raster-opacity", show ? 1 : 0);
   }
-  map.setLayoutProperty("future-buildings", "visibility", on ? "visible" : "none");
-  map.setPaintProperty("future-buildings", "fill-extrusion-height", on ? ["get", "h"] : 0);
-  map.setPaintProperty("future-buildings", "fill-extrusion-base", on ? ["get", "b"] : 0);
-  // x: 模型では別の建物に置き換わる / y: 2024年までに取り壊された
-  map.setFilter("buildings", ["!", ["has", future ? "x" : "y"]]);
-  map.setFilter("future-buildings", future ? null : ["has", "y"]); // y: 2024年にもう建っている
+  map.setLayoutProperty("future-buildings", "visibility", on && future ? "visible" : "none");
+  map.setPaintProperty("future-buildings", "fill-extrusion-height", on && future ? ["get", "h"] : 0);
+  map.setPaintProperty("future-buildings", "fill-extrusion-base", on && future ? ["get", "b"] : 0);
+  // f: 建った年 / t: 最後にある年 / x: 模型では別の建物に置き換わる
+  const key = future ? FUTURE : (BUILDING_YEARS.findLast((y) => y <= year) ?? 0);
+  if (key !== filterKey) {
+    filterKey = key;
+    const has = ["all", ["<=", ["coalesce", ["get", "f"], 0], key], [">=", ["coalesce", ["get", "t"], 9999], key]];
+    map.setFilter("buildings", (future ? [...has, ["!", ["has", "x"]]] : has) as FilterSpecification);
+  }
   map.setLayoutProperty("buildings", "visibility", on ? "visible" : "none");
   map.setPaintProperty("buildings", "fill-extrusion-height", on ? ["get", "h"] : 0);
   if (on) {
@@ -301,13 +304,13 @@ function render() {
   $("photo").textContent = future ? FUTURE_TEXT.photo : y > era.to ? `写真は${era.label}のもの（この年はなし）` : `写真は${era.label}に撮影`;
   $("home").textContent = left !== null || future ? "全体" : "駅前";
   const anyFuture = future || (left !== null && (left > LAST || year > LAST)); // 比較中は両側の出典を示す
-  $("credit").textContent = anyFuture ? "出典：国土地理院、国土交通省 PLATEAU、まちづくりビジョン2018年度版の模型を加工" : `出典：国土地理院${isLatest(era) ? "撮影の空中写真（2024年撮影）、国土交通省 PLATEAU" : left !== null ? "" : `（${era.credit}）`}を加工して作成`;
+  $("credit").textContent = anyFuture ? "出典：国土地理院、国土交通省 PLATEAU、まちづくりビジョン2018年度版の模型を加工" : `出典：国土地理院${era.id === "photo2024" ? "撮影の空中写真（2024年撮影）、国土交通省 PLATEAU" : can3d(y) && left === null ? `（${era.credit}）、国土交通省 PLATEAU` : left !== null ? "" : `（${era.credit}）`}を加工して作成`;
   const range = $<HTMLInputElement>("range");
   range.value = String(y);
   range.setAttribute("aria-valuetext", future ? "203X年 将来イメージ" : `${y}年`);
   $<HTMLButtonElement>("prev").disabled = y <= FIRST;
   $<HTMLButtonElement>("next").disabled = y >= FUTURE;
-  $("view3d").hidden = left !== null || !isLatest(era);
+  $("view3d").hidden = left !== null || !can3d(y);
   $("view3d").setAttribute("aria-pressed", String(want3d));
   $("view3d").textContent = want3d ? "真上から" : "3Dで見る";
   $("model").hidden = !future;
@@ -322,9 +325,9 @@ function render() {
   if (!ready) return;
   map.setFilter("places", placeFilter(year));
   showEra(eraOf(year));
+  apply3d();
   if (isFuture() !== wasFuture) {
     wasFuture = isFuture();
-    apply3d();
     if (wasFuture && left === null) { goal = want3d ? HOME_FUTURE : { ...HOME_FUTURE, pitch: 0, bearing: 0 }; tilt(); } // 変わる場所（駅の北側）へ寄る
   }
 }
