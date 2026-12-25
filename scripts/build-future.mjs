@@ -1,6 +1,6 @@
 // 将来イメージ（203X年）の建物データを作り、今の建物に「模型では無くなる」印を付ける。
 import { readFileSync, writeFileSync } from "node:fs";
-import { SHAPES, MASK, KEEP, base, lonlat, pixel, inside } from "./future-shapes.mjs";
+import { SHAPES, MASK, KEEP, CLEAR, base, lonlat, pixel, inside } from "./future-shapes.mjs";
 
 const COLOR = { dark: "#6d7270", wood: "#c9ab72", brown: "#8d6b5a" };
 const r6 = (p) => p.map((v) => Math.round(v * 1e6) / 1e6);
@@ -23,7 +23,7 @@ for (const f of now.features) {
   delete f.properties.x;
   const o = f.geometry.type === "Polygon" ? f.geometry.coordinates[0] : f.geometry.coordinates.flatMap((p) => p[0]);
   const c = pixel([0, 1].map((i) => o.reduce((s, p) => s + p[i], 0) / o.length));
-  if ((inside(c, MASK) && !inside(c, KEEP)) || bases.some((b) => inside(c, b))) { f.properties.x = 1; gone++; }
+  if ((inside(c, MASK) && !inside(c, KEEP)) || inside(c, CLEAR) || bases.some((b) => inside(c, b))) { f.properties.x = 1; gone++; }
 }
 writeFileSync(file, JSON.stringify(now));
 console.log("将来の建物", SHAPES.length, "／模型で置き換わる今の建物", gone);
