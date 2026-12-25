@@ -58,8 +58,8 @@ figure{margin:0}.eras img{width:100%;display:block;border-radius:6px}figcaption{
 <div class="scroll"><table>
 <tr><th>項目</th><th>決定（2026-12-25）</th></tr>
 <tr><td>使い道</td><td>視察の説明用。スマホとタブレットのみ</td></tr>
-<tr><td>期間</td><td>使える写真がある1961年〜2019年度まで</td></tr>
-<tr><td>表示</td><td>過去は真上から見た2D。最新の2019年だけ3D（真上からの2Dにも切り替え可）</td></tr>
+<tr><td>期間</td><td>使える写真がある1961年〜2019年度と、将来イメージの203X年</td></tr>
+<tr><td>表示</td><td>過去は真上から見た2D。最新の2019年と203X年だけ3D（真上からの2Dにも切り替え可）</td></tr>
 <tr><td>リポジトリ</td><td><a href="https://github.com/furuta-ideas/Kashiwanoha-timeplus-viewer">Kashiwanoha-timeplus-viewer</a></td></tr>
 </table></div>
 <ul>
@@ -133,6 +133,14 @@ figure{margin:0}.eras img{width:100%;display:block;border-radius:6px}figcaption{
 <li>PLATEAU 柏市モデルから、建物ごとの輪郭と高さを取り出し、スマホ向けの軽いデータ（転送時 約0.7MB）に変換します。</li>
 <li>2019年度の写真を平らな地面として敷き、その上に建物を立てます。この一帯は高低差が約11mと小さいため、地形の起伏は省きます。</li>
 <li>屋根の細かな形と壁の模様は再現しません。</li>
+</ul>
+
+<h3>203X年（将来イメージ）</h3>
+<ul>
+<li>もとは、街の模型を撮った写真です。模型は「柏の葉イノベーションキャンパス地区 まちづくりビジョン」（2018年度版）に基づくモデルプランで、未定の計画を多く含みます。画面には必ず「将来イメージ」「未定の計画を含む」と表示します。</li>
+<li>真上に近い写真2枚を、道路や池を目印に地図の位置へ合わせました。目印でのずれは数m〜10m程度です。</li>
+<li>建物80棟の位置は写真から読み取り、高さは階数からの目安です。駅前の高層棟1棟は位置の精度が低めです。形のデータは <code>scripts/future-shapes.mjs</code> にあります。</li>
+<li>年表では2019年の少し先に置き、その間は点線で示します。「模型の写真」で元の写真も見られます。</li>
 </ul>
 
 <h2 id="events">5. 年表の出来事</h2>

@@ -14,6 +14,16 @@ export const ERAS: Era[] = [
   { id: "nendophoto2019", from: 2019, to: 2019, label: "2019年度", ext: "png", min: 14, max: 18, credit: "年度別空中写真" },
 ];
 
+/** 将来イメージ。年表の上では2019年の少し先に置き、画面では「203X年」と表示する */
+export const FUTURE = 2030;
+export const FUTURE_TEXT = { event: "将来イメージ：柏の葉イノベーションキャンパス", photo: "模型から再現（未定の計画を含む）" };
+export const MODEL_PHOTOS = [
+  { src: "/future/model-1.webp", text: "国道16号側から見た全景" },
+  { src: "/future/model-2.webp", text: "北側から見たイノベーションキャンパス" },
+  { src: "/future/model-3.webp", text: "二番街とイノベーションキャンパス" },
+  { src: "/future/model-4.webp", text: "駅の東側から見た街" },
+];
+
 export const FIRST = ERAS[0].from;
 export const LAST = ERAS[ERAS.length - 1].from;
 
@@ -60,6 +70,7 @@ export const PLACES: Place[] = [
   { name: "ゲートスクエア", at: [139.95146, 35.89493], from: 2014, rank: 2 },
   { name: "アクアテラス", at: [139.95318, 35.89779], from: 2016, rank: 3 },
   { name: "柏の葉T-SITE", at: [139.95335, 35.89898], from: 2017, rank: 4 },
+  { name: "イノベーションキャンパス", at: [139.95103, 35.89975], from: 2020, rank: 1 },
   { name: "東病院", at: [139.9416, 35.90127], from: 1992, rank: 4 },
   { name: "東大 柏キャンパス", at: [139.93784, 35.90231], from: 2000, rank: 4 },
   { name: "柏の葉公園", at: [139.93934, 35.89536], from: 2008, rank: 3 },

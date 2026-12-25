@@ -1,7 +1,7 @@
 import maplibregl, { type FilterSpecification, type MapGeoJSONFeature } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./style.css";
-import { ERAS, EVENTS, FIRST, LAST, PLACES, type Era } from "./data";
+import { ERAS, EVENTS, FIRST, FUTURE, FUTURE_TEXT, LAST, MODEL_PHOTOS, PLACES, type Era } from "./data";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -9,7 +9,13 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const CENTER: [number, number] = [139.952216, 35.893448];
 const HOME_2D = { center: CENTER, zoom: 14.6, pitch: 0, bearing: 0 };
 const HOME_3D = { center: [139.9521, 35.8944] as [number, number], zoom: 15.3, pitch: 58, bearing: -28 };
+const HOME_FUTURE = { center: [139.9513, 35.8985] as [number, number], zoom: 15.6, pitch: 58, bearing: -28 };
 const FADE = calm ? 0 : 600;
+const isFuture = () => year > LAST;
+const home = () => (isFuture() ? (want3d ? HOME_FUTURE : { ...HOME_FUTURE, pitch: 0, bearing: 0 }) : isLatest(eraOf(year)) && want3d ? HOME_3D : HOME_2D);
+
+/** 模型の画像の四隅（scripts/future-shapes.mjs の IMAGE_BOX から計算） */
+const FUTURE_CORNERS: [[number, number], [number, number], [number, number], [number, number]] = [[139.9489973,35.9026605],[139.9567221,35.9026605],[139.9567221,35.8948386],[139.9489973,35.8948386]];
 
 const ICON = {
   play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>',
@@ -77,7 +83,7 @@ let shown: Era | null = null;
 let ready = false;
 let want3d = true;
 let settle = 0;
-let goal: { pitch: number; bearing: number } | null = null; // 視点を切り替えている途中の行き先
+let goal: { pitch: number; bearing: number; center?: [number, number]; zoom?: number } | null = null; // 視点を切り替えている途中の行き先
 
 // ---- 地図の絵（縞模様と名札） ----
 function hatch(): ImageData {
@@ -127,6 +133,15 @@ map.on("load", async () => {
     });
   }
 
+  // 将来イメージの地面。3Dのときは建物を消した版、真上からのときは模型の写真そのもの
+  for (const kind of ["top", "ground"]) {
+    map.addSource(`future-${kind}`, { type: "image", url: `/future/${kind}.webp`, coordinates: FUTURE_CORNERS });
+    map.addLayer({
+      id: `future-${kind}`, type: "raster", source: `future-${kind}`, layout: { visibility: "none" },
+      paint: { "raster-opacity": 0, "raster-opacity-transition": { duration: FADE, delay: 0 }, "raster-fade-duration": 0 },
+    });
+  }
+
   map.addSource("buildings", { type: "geojson", data: "/data/buildings.json", tolerance: 0.1 });
   map.addLayer({
     id: "buildings", type: "fill-extrusion", source: "buildings", layout: { visibility: "none" },
@@ -135,6 +150,15 @@ map.on("load", async () => {
       "fill-extrusion-height": 0,
       "fill-extrusion-height-transition": { duration: calm ? 0 : 900, delay: 0 },
       "fill-extrusion-opacity": 0.94,
+    },
+  });
+  map.addSource("future-buildings", { type: "geojson", data: "/data/future.json", tolerance: 0.1 });
+  map.addLayer({
+    id: "future-buildings", type: "fill-extrusion", source: "future-buildings", layout: { visibility: "none" },
+    paint: {
+      "fill-extrusion-color": ["get", "c"], "fill-extrusion-base": 0, "fill-extrusion-height": 0,
+      "fill-extrusion-height-transition": { duration: calm ? 0 : 900, delay: 0 },
+      "fill-extrusion-base-transition": { duration: calm ? 0 : 900, delay: 0 },
     },
   });
   map.setLight({ anchor: "map", position: [1.4, 210, 40], intensity: 0.38, color: "#fffaf0" });
@@ -172,7 +196,7 @@ map.on("error", (ev) => {
   if (!id) { console.error(ev.error); return; }
   failed.add(id);
   if (id === shown?.id) toast("写真の一部を読み込めませんでした。通信状況を確認してください。");
-  if (id === "buildings") toast("3Dの建物を読み込めませんでした。");
+  if (id === "buildings" || id.startsWith("future")) toast("街のデータを読み込めませんでした。通信状況を確認してください。");
 });
 let toastTimer = 0;
 function toast(msg: string) {
@@ -188,7 +212,7 @@ function showEra(era: Era) {
   const prev = shown;
   shown = era;
   map.setLayoutProperty(era.id, "visibility", "visible");
-  map.moveLayer(era.id, "buildings");
+  map.moveLayer(era.id, "future-top");
   // 直前の写真は残したまま、新しい写真を上に重ねていく
   requestAnimationFrame(() => map.setPaintProperty(era.id, "raster-opacity", 1));
   clearTimeout(settle);
@@ -209,9 +233,18 @@ function showEra(era: Era) {
   if (isLatest(era) || (prev && isLatest(prev))) apply3d();
 }
 
-/** 3Dは最新の写真のときだけ */
+/** 3Dは最新の写真と将来イメージのときだけ */
 function apply3d() {
-  const on = !!shown && isLatest(shown) && want3d;
+  const on = !!shown && isLatest(shown) && want3d, future = isFuture();
+  for (const [kind, show] of [["top", future && !on], ["ground", future && on]] as const) {
+    const id = `future-${kind}`;
+    if (show) map.setLayoutProperty(id, "visibility", "visible");
+    map.setPaintProperty(id, "raster-opacity", show ? 1 : 0);
+  }
+  map.setLayoutProperty("future-buildings", "visibility", on && future ? "visible" : "none");
+  map.setPaintProperty("future-buildings", "fill-extrusion-height", on && future ? ["get", "h"] : 0);
+  map.setPaintProperty("future-buildings", "fill-extrusion-base", on && future ? ["get", "b"] : 0);
+  map.setFilter("buildings", future ? ["!", ["has", "x"]] : null); // x: 模型では別の建物に置き換わる
   map.setLayoutProperty("buildings", "visibility", on ? "visible" : "none");
   map.setPaintProperty("buildings", "fill-extrusion-height", on ? ["get", "h"] : 0);
   if (on) {
@@ -224,7 +257,7 @@ function apply3d() {
     map.touchPitch.disable();
   }
   if (on === (goal ? goal.pitch > 0 : map.getPitch() > 1)) return;
-  goal = on ? { pitch: HOME_3D.pitch, bearing: HOME_3D.bearing } : { pitch: 0, bearing: 0 };
+  goal = on ? isFuture() ? HOME_FUTURE : { pitch: HOME_3D.pitch, bearing: HOME_3D.bearing } : { pitch: 0, bearing: 0 };
   tilt();
 }
 
@@ -232,53 +265,67 @@ function tilt() {
   const g = goal;
   if (!g) return;
   map.easeTo({ ...g, duration: calm ? 0 : 800 });
-  map.once("moveend", () => { if (goal === g && Math.abs(map.getPitch() - g.pitch) < 1) goal = null; });
+  map.once("moveend", () => { if (goal === g && Math.abs(map.getPitch() - g.pitch) < 1 && (!g.zoom || Math.abs(map.getZoom() - g.zoom) < 0.05)) goal = null; });
 }
+
+// 指で動かし始めたら、自動の視点移動はやめる
+map.on("dragstart", () => { goal = null; });
 
 // ---- 画面の文字と年表 ----
 function render() {
   const era = eraOf(year);
-  $("year").innerHTML = `${year}<small>年</small>`;
+  const future = isFuture();
+  $("year").innerHTML = `${future ? "203X" : year}<small>年</small>`;
   const ev = [...EVENTS].reverse().find((e) => e.year <= year)!;
-  const now = ev.year === year;
-  $("event").textContent = now ? ev.text : `${ev.date}：${ev.text}`;
+  const now = future || ev.year === year;
+  $("event").textContent = future ? FUTURE_TEXT.event : now ? ev.text : `${ev.date}：${ev.text}`;
   $("event").classList.toggle("past", !now);
-  $("photo").textContent = year > era.to ? `写真は${era.label}のもの（この年はなし）` : `写真は${era.label}に撮影`;
-  $("credit").textContent = `出典：国土地理院${isLatest(era) ? "、国土交通省 PLATEAU" : `（${era.credit}）`}を加工して作成`;
+  $("photo").textContent = future ? FUTURE_TEXT.photo : year > era.to ? `写真は${era.label}のもの（この年はなし）` : `写真は${era.label}に撮影`;
+  $("home").textContent = future ? "全体" : "駅前";
+  $("credit").textContent = future ? "出典：国土地理院、国土交通省 PLATEAU、まちづくりビジョン2018年度版の模型を加工" : `出典：国土地理院${isLatest(era) ? "、国土交通省 PLATEAU" : `（${era.credit}）`}を加工して作成`;
   const range = $<HTMLInputElement>("range");
   range.value = String(year);
-  range.setAttribute("aria-valuetext", `${year}年`);
+  range.setAttribute("aria-valuetext", future ? "203X年 将来イメージ" : `${year}年`);
   $<HTMLButtonElement>("prev").disabled = year <= FIRST;
-  $<HTMLButtonElement>("next").disabled = year >= LAST;
+  $<HTMLButtonElement>("next").disabled = year >= FUTURE;
   $("view3d").hidden = !isLatest(era);
   $("view3d").setAttribute("aria-pressed", String(want3d));
   $("view3d").textContent = want3d ? "真上から" : "3Dで見る";
-  document.querySelectorAll<HTMLElement>("#dots i").forEach((d) => d.classList.toggle("on", d.dataset.id === era.id));
+  $("model").hidden = !future;
+  document.querySelectorAll<HTMLElement>("#dots i").forEach((d) => d.classList.toggle("on", d.dataset.id === (future ? "future" : era.id)));
   if (!ready) return;
   map.setFilter("places", ["all", ["<=", ["get", "from"], year], [">=", ["get", "to"], year]] as FilterSpecification);
   showEra(era);
+  if (future !== wasFuture) {
+    wasFuture = future;
+    apply3d();
+    if (future) { goal = want3d ? HOME_FUTURE : { ...HOME_FUTURE, pitch: 0, bearing: 0 }; tilt(); } // 変わる場所（駅の北側）へ寄る
+  }
 }
 
+let wasFuture = false;
+/** 2020年以降は写真がないので、2019年か203X年のどちらかに寄せる */
 function go(y: number) {
-  year = Math.min(LAST, Math.max(FIRST, y));
+  year = y > LAST ? ((y - LAST) * 2 >= FUTURE - LAST ? FUTURE : LAST) : Math.max(FIRST, y);
   render();
 }
 
-const at = (y: number) => (y - FIRST) / (LAST - FIRST);
+const at = (y: number) => (y - FIRST) / (FUTURE - FIRST);
 $("dots").innerHTML = ERAS.map((e) => `<i data-id="${e.id}" style="--p:${at(e.from)}"></i>`).join("")
-  + [1961, 1974, 1987, 2008, 2019].map((y) => `<span style="--p:${at(y)}">${y}</span>`).join("");
+  + `<i data-id="future" style="--p:1"></i><b style="--p:${at(LAST)}"></b>`
+  + [1961, 1974, 1987, 2008, 2019].map((y) => `<span style="--p:${at(y)}">${y}</span>`).join("") + `<span style="--p:1">203X</span>`;
 
 const range = $<HTMLInputElement>("range");
 range.min = String(FIRST);
-range.max = String(LAST);
+range.max = String(FUTURE);
 range.addEventListener("input", () => { stop(); go(Number(range.value)); });
 $("prev").innerHTML = ICON.prev;
 $("next").innerHTML = ICON.next;
 $("prev").addEventListener("click", () => { stop(); go([...ERAS].reverse().find((e) => e.from < year)?.from ?? FIRST); });
-$("next").addEventListener("click", () => { stop(); go(ERAS.find((e) => e.from > year)?.from ?? LAST); });
+$("next").addEventListener("click", () => { stop(); go(ERAS.find((e) => e.from > year)?.from ?? FUTURE); });
 
 // ---- 自動再生：写真と出来事のある年を順に訪ねる ----
-const STOPS = [...new Set([...ERAS.map((e) => e.from), ...EVENTS.map((e) => e.year)])].filter((y) => y >= FIRST && y <= LAST).sort((a, b) => a - b);
+const STOPS = [...new Set([...ERAS.map((e) => e.from), ...EVENTS.map((e) => e.year)])].filter((y) => y >= FIRST && y <= LAST).sort((a, b) => a - b).concat(FUTURE);
 let timer = 0;
 function stop() {
   clearTimeout(timer);
@@ -294,7 +341,7 @@ function step() {
 }
 $("play").addEventListener("click", () => {
   if (timer) return stop();
-  if (year >= LAST) go(FIRST);
+  if (year >= FUTURE || year === LAST) go(FIRST);
   $("play").innerHTML = ICON.pause;
   $("play").setAttribute("aria-label", "止める");
   timer = window.setTimeout(step, 2200);
@@ -303,7 +350,7 @@ stop();
 
 // ---- ボタン ----
 $("view3d").addEventListener("click", () => { want3d = !want3d; render(); if (ready) apply3d(); });
-$("home").addEventListener("click", () => map.easeTo({ ...(isLatest(eraOf(year)) && want3d ? HOME_3D : HOME_2D), duration: calm ? 0 : 800 }));
+$("home").addEventListener("click", () => map.easeTo({ ...home(), duration: calm ? 0 : 800 }));
 
 const list = $<HTMLDialogElement>("list");
 $("events").innerHTML = EVENTS.map((e, i) => `<li><button type="button" data-i="${i}"><b>${e.date}</b><span>${e.text}</span></button><a href="${e.source}" target="_blank" rel="noopener" aria-label="${e.date}の出典 ${e.by}">出典</a></li>`).join("");
@@ -317,6 +364,15 @@ $("events").addEventListener("click", (ev) => {
 $("open-list").addEventListener("click", () => { stop(); list.showModal(); });
 $("close-list").addEventListener("click", () => list.close());
 list.addEventListener("click", (ev) => { if (ev.target === list) list.close(); });
+
+const photos = $<HTMLDialogElement>("photos");
+$("model").addEventListener("click", () => {
+  stop();
+  if (!$("model-list").childElementCount) $("model-list").innerHTML = MODEL_PHOTOS.map((p) => `<figure><img src="${p.src}" alt="${p.text}"><figcaption>${p.text}</figcaption></figure>`).join("");
+  photos.showModal();
+});
+$("close-photos").addEventListener("click", () => photos.close());
+photos.addEventListener("click", (ev) => { if (ev.target === photos) photos.close(); });
 
 // 下のパネルに隠れない範囲を地図の中心にする
 let panelHeight = 0;
