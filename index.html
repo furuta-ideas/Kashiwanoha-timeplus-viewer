@@ -9,8 +9,46 @@
 <link rel="icon" href="/icon.svg">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Zen+Maru+Gothic:wght@700&display=swap">
+<link rel="preload" as="image" href="/opening/portrait.webp" media="(orientation: portrait)" fetchpriority="high">
+<link rel="preload" as="image" href="/opening/landscape.webp" media="(orientation: landscape)" fetchpriority="high">
+<style>
+  /* 本体のCSSより先に出すため、オープニングの見た目だけここに書く */
+  #opening { position: fixed; inset: 0; z-index: 100; background: #1d6fd6; transition: opacity .8s ease; touch-action: none; }
+  #opening img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  #opening.out { opacity: 0; }
+</style>
 </head>
 <body>
+<div id="opening">
+  <picture>
+    <source media="(orientation: landscape)" srcset="/opening/landscape.webp">
+    <img src="/opening/portrait.webp" alt="柏の葉タイムマシン">
+  </picture>
+</div>
+<script>
+  // 画像が見えてから3秒後にフェードアウト。タップすると早く閉じる。画像が4秒で届かなければ待たずに進む
+  (() => {
+    const box = document.getElementById("opening"), img = box.querySelector("img");
+    let timer = setTimeout(close, 4000), started = false;
+    function close() {
+      clearTimeout(timer);
+      if (box.classList.contains("out")) return;
+      started = true;
+      box.classList.add("out");
+      setTimeout(() => box.remove(), 850);
+    }
+    function start() {
+      if (started) return;
+      started = true;
+      clearTimeout(timer);
+      timer = setTimeout(close, 3000);
+    }
+    img.addEventListener("load", start);
+    img.addEventListener("error", close);
+    if (img.complete && img.naturalWidth) start();
+    box.addEventListener("click", close);
+  })();
+</script>
 <div id="map" role="application" aria-label="柏の葉の地図"></div>
 
 <header>
